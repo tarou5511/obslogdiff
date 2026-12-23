@@ -82,6 +82,57 @@ func TestR5_1_EveryRuleReachable(t *testing.T) {
 	}
 }
 
+// 期待値は、rules.json からではなく、設計6章の表から手で写した。
+func TestR5_1_ScoresMatchDesign(t *testing.T) {
+	want := map[string][3]int{ // 描画、エンコード、回線
+		"video.output_resolution:up": {70, 90, 20}, "video.fps:up": {70, 90, 20}, "video.base_resolution:up": {80, 50, 0},
+		"source.added:capture": {75, 20, 0}, "source.enabled:capture": {75, 20, 0},
+		"source.added:browser": {60, 20, 0}, "source.enabled:browser": {60, 20, 0},
+		"source.added:camera": {50, 20, 0}, "source.enabled:camera": {50, 20, 0},
+		"source.added:media": {45, 25, 0}, "source.enabled:media": {45, 25, 0},
+		"filter.added:video": {65, 20, 0}, "filter.enabled:video": {65, 20, 0},
+		"encoder.type": {30, 90, 10}, "encoder.quality:up": {20, 85, 0}, "encoder.preset:up": {20, 85, 0}, "encoder.resolution:up": {20, 85, 0},
+		"encoder.added": {30, 70, 10}, "encoder.option": {20, 40, 0}, "encoder.rate_control": {5, 35, 40}, "encoder.bitrate:up": {0, 20, 90},
+		"gpu": {70, 60, 0}, "gpu.driver": {50, 45, 0}, "cpu": {35, 60, 0}, "memory:down": {40, 35, 0},
+		"plugin.added": {45, 25, 5}, "obs.version": {40, 40, 15}, "os.version": {35, 35, 15},
+		"video.fps:down": {10, 10, 10}, "source.removed:capture": {10, 10, 10}, "filter.disabled:video": {10, 10, 10},
+		"source.added:hidden": {10, 10, 10}, "memory:up": {10, 10, 10}, "encoder.bitrate:slight": {10, 10, 10},
+		"source.renamed:capture": {30, 30, 30}, "filter.renamed:video": {30, 30, 30},
+	}
+	for key, scores := range want {
+		kind, class, _ := strings.Cut(key, ":")
+		for i, s := range []compare.Symptom{compare.RenderLag, compare.EncodeLag, compare.NetworkDrop} {
+			if f := Rank(result([]compare.Symptom{s}, diff(kind, class, "")))[0]; f.Score != scores[i] || f.Likelihood == Unclear {
+				t.Errorf("%s(%s) = %d点(%s), want %d点", key, s, f.Score, f.Likelihood, scores[i])
+			}
+		}
+	}
+	for _, r := range table.Rules {
+		for _, k := range r.Keys {
+			if _, ok := want[k]; !ok {
+				t.Errorf("%s が設計の表にない", k)
+			}
+		}
+	}
+}
+
+func TestR5_2_Ties(t *testing.T) {
+	got := subjects(Rank(result([]compare.Symptom{compare.RenderLag}, diff("video.fps", "up", "a"), diff("gpu", "", "b"))))
+	if want := []string{"b:high", "a:high"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("同点は種類の表の順: %v, want %v", got, want)
+	}
+	if f := Rank(result([]compare.Symptom{compare.RenderLag, compare.EncodeLag}, diff("obs.version", "", "")))[0]; f.Symptom != compare.RenderLag {
+		t.Errorf("同点の症状は、描画、エンコード、回線の順: %s", f.Symptom)
+	}
+}
+
+func TestR6_2_LowHasNoNextStep(t *testing.T) {
+	f := Rank(result([]compare.Symptom{compare.NetworkDrop}, diff("source.added", "browser", "")))[0]
+	if f.Likelihood != Low || len(f.NextSteps) != 0 || !strings.Contains(f.Reason, "関係は弱い") {
+		t.Errorf("「低」に、関係が強いときの説明が出た: %+v", f)
+	}
+}
+
 func TestR5_1_LikelihoodBoundaries(t *testing.T) {
 	for score, want := range map[int]Likelihood{100: High, 70: High, 69: Medium, 40: Medium, 39: Low, 0: Low} {
 		if got := likelihood(score); got != want {

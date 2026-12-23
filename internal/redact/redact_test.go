@@ -19,6 +19,7 @@ func TestR7_3_Hidden(t *testing.T) {
 		{"IPv4", `connect 192.0.2.10:1935`, `connect ` + IP + `:1935`},
 		{"IPv6", `connect [2001:db8::1]:1935`, `connect [` + IP + `]:1935`},
 		{"IPv6の文末", `bind to fe80::1.`, `bind to ` + IP + `.`},
+		{"IPv6の::で終わる形", `bind fe80:: ok`, `bind ` + IP + ` ok`},
 		{"Twitch", `key live_123456789_AbCdEf`, `key ` + Key},
 		{"YouTube", `ab12-cd34-ef56-gh78-ij90`, Key},
 		{"RTMPのアドレス", `rtmp://live.example.com/app/secretKey1`, `rtmp://live.example.com/` + Key},
@@ -97,6 +98,13 @@ func TestR7_3_CollectNames(t *testing.T) {
 	}
 }
 
+func TestR7_3_LongerNameFirst(t *testing.T) {
+	r := New([]byte(`C:\Users\taro\a C:\Users\taro yamada\b`))
+	if got := r.String("taro yamada PC"); got != User+" PC" {
+		t.Errorf("短い名前だけを伏せた: %q", got)
+	}
+}
+
 func TestR7_3_ValueWithKey(t *testing.T) {
 	r := New()
 	for _, tt := range [][3]string{{"passphrase", "hunterone", Key}, {"Driver Version", "31.0.101.200", "31.0.101.200"}, {"", "192.0.2.1", IP}, {"bitrate", "6000", "6000"}} {
@@ -125,8 +133,8 @@ func TestR7_3_KeepsUsefulText(t *testing.T) {
 }
 
 func TestR7_3_ControlCharacters(t *testing.T) {
-	got := New().String("a\x1b[31mb\x07c\u202ed\te")
-	if strings.ContainsAny(got, "\x1b\x07\u202e") || !strings.Contains(got, "\te") {
+	got := New().String("a\x1b[31mb\x07c\u202ed\u2066\te")
+	if strings.ContainsAny(got, "\x1b\x07\u202e\u2066") || !strings.Contains(got, "\te") {
 		t.Errorf("端末や画面を乱す文字が残った: %q", got)
 	}
 }

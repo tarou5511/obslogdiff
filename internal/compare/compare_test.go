@@ -115,6 +115,25 @@ func TestR4_1_Differences(t *testing.T) {
 		{"Intelのプリセット", []string{enc("qsv encoder", st, "target_usage: TU7")}, []string{enc("qsv encoder", st, "target_usage: TU1")}, []string{"encoder.preset:up|配信|TU7>TU1"}},
 		{"知らないプリセット", []string{enc("obs-nvenc", st, "preset: p6")}, []string{enc("obs-nvenc", st, "preset: 謎")}, []string{"encoder.preset|配信|p6>謎"}},
 		{"Intelのビットレート", []string{enc("qsv encoder", st, "target_bitrate: 9000")}, []string{enc("qsv encoder", st, "target_bitrate: 6000")}, []string{"encoder.bitrate:down|配信|9000>6000"}},
+		{"値だけを示す項目", []string{"Windows Version: 1\n" + video("1x1", "1x1", "60/1") + "\n\tdownscale filter: Bicubic\n\tformat: NV12\n\tYUV mode: Rec. 709/Partial\naudio settings reset:\n\tsamples per sec: 48000\n\tspeakers: 2"},
+			[]string{"Windows Version: 2\n" + video("1x1", "1x1", "60/1") + "\n\tdownscale filter: Lanczos\n\tformat: P010\n\tYUV mode: Rec. 2100/Full\naudio settings reset:\n\tsamples per sec: 44100\n\tspeakers: 6"},
+			[]string{"os.version||Windows 1>Windows 2", "video.format||NV12>P010", "video.downscale_filter||Bicubic>Lanczos", "video.color||Rec. 709/Partial>Rec. 2100/Full", "audio.sample_rate||48000>44100", "audio.speakers||2>6"}},
+		{"非表示にした", []string{scenes(src("a", "browser_source"))}, []string{scenes(src("a", "browser_source") + " (disabled)")}, []string{"source.disabled:browser|a|表示>非表示"}},
+		{"録画をやめた", []string{enc("obs-nvenc", st), enc("obs-nvenc", "simple_video_recording")}, []string{enc("obs-nvenc", st)}, []string{"encoder.removed|録画|obs-nvenc>"}},
+		{"AMDのプリセット", []string{enc("a", st, "preset: speed")}, []string{enc("a", st, "preset: highQuality")}, []string{"encoder.preset:up|配信|speed>highQuality"}},
+		{"別の体系のプリセット", []string{enc("a", st, "preset: p7")}, []string{enc("a", st, "preset: fast")}, []string{"encoder.preset|配信|p7>fast"}},
+		{"ICQの画質", []string{enc("a", st, "rate_control: ICQ", "ICQ Quality: 23")}, []string{enc("a", st, "rate_control: ICQ", "ICQ Quality: 18")}, []string{"encoder.quality:up|配信|icq quality 23>icq quality 18"}},
+		{"方式が分からないときの画質", []string{enc("a", st, "qp: 23")}, []string{enc("a", st, "qp: 18")}, []string{"encoder.quality:up|配信|qp 23>qp 18"}},
+		{"ABRでは画質を使わない", []string{enc("a", st, "rate_control: ABR", "crf: 0")}, []string{enc("a", st, "rate_control: ABR", "crf: 23")}, []string{}},
+		{"方式の大文字と小文字", []string{enc("a", st, "rate_control: cbr")}, []string{enc("a", st, "rate_control: CBR")}, []string{}},
+		{"ビットレートがちょうど10%増", []string{enc("a", st, "bitrate: 6000")}, []string{enc("a", st, "bitrate: 6600")}, []string{"encoder.bitrate:up|配信|6000>6600"}},
+		{"ビットレートがちょうど10%減", []string{enc("a", st, "bitrate: 6000")}, []string{enc("a", st, "bitrate: 5400")}, []string{"encoder.bitrate:down|配信|6000>5400"}},
+		{"メモリがちょうど10%減", []string{"Physical Memory: 16000MB Total"}, []string{"Physical Memory: 14400MB Total"}, []string{"memory:down||16000MB>14400MB"}},
+		{"メモリが10%未満の減", []string{"Physical Memory: 16000MB Total"}, []string{"Physical Memory: 14401MB Total"}, []string{"memory:slight||16000MB>14401MB"}},
+		{"fpsがちょうど5%増", []string{video("1x1", "1x1", "60/1")}, []string{video("1x1", "1x1", "63/1")}, []string{"video.fps:up||60>63"}},
+		{"同じ役割なら後のもの", []string{enc("a", "advanced_video_stream", "bitrate: 1000"), enc("a", st, "bitrate: 6000")}, []string{enc("a", st, "bitrate: 6000")}, []string{}},
+		{"別の素材のフィルターは改名ではない", []string{scenes(src("a", "i"), src("b", "i"), flt("旧", "clut_filter"))}, []string{scenes(src("a", "i"), flt("新", "clut_filter"), src("b", "i"))},
+			[]string{"filter.added:video|新(a)|>clut_filter", "filter.removed:video|旧(b)|clut_filter>"}},
 		{"方式で使わない画質", []string{enc("obs-nvenc", st, "rate_control: VBR", "cqp: 20", "cq: 30")}, []string{enc("obs-nvenc", st, "rate_control: VBR", "cqp: 10", "cq: 25")}, []string{"encoder.quality:up|配信|cq 30>cq 25"}},
 		{"エンコーダーの解像度のわずかな変化", []string{enc("x", st, "width: 100", "height: 100")}, []string{enc("x", st, "width: 102", "height: 100")}, []string{"encoder.resolution:slight|配信|100x100>102x100"}},
 		{"方式が違えば画質は比べない", []string{enc("x264 encoder", st, "rate_control: CRF", "bitrate: 0", "buffer size: 0", "crf: 23")}, []string{enc("x264 encoder", st, "rate_control: CBR", "bitrate: 6000", "buffer size: 6000", "crf: 0")},
@@ -196,9 +215,82 @@ func TestR2_6_NoGuessFromTruncatedList(t *testing.T) {
 	}
 }
 
+func TestR6_1_EvidenceSides(t *testing.T) {
+	const st = "simple_video_stream"
+	for _, tt := range []struct {
+		kind      string
+		good, bad string
+		lines     [2]int // 良いログ、悪いログの根拠の行。0はなし
+	}{
+		{"video.fps", video("1x1", "1x1", "30/1"), video("1x1", "1x1", "60/1"), [2]int{5, 6}},
+		{"source.renamed", scenes(src("旧", "x")), scenes(src("新", "x")), [2]int{4, 5}},
+		{"source.disabled", scenes(src("a", "x")), scenes(src("a", "x") + " (disabled)"), [2]int{4, 5}},
+		{"source.added", scenes(), scenes(src("a", "x")), [2]int{0, 5}},
+		{"source.removed", scenes(src("a", "x")), scenes(), [2]int{4, 0}},
+		{"encoder.type", enc("a", st, "k: 1"), enc("b", st, "k: 1"), [2]int{2, 3}},
+		{"encoder.preset", enc("a", st, "preset: p1"), enc("a", st, "preset: p5"), [2]int{3, 4}},
+		{"encoder.added", enc("a", st, "k: 1"), enc("a", st, "k: 1") + "\n" + enc("a", "simple_video_recording", "k: 1"), [2]int{0, 5}},
+	} {
+		ds := Compare(parse(t, tt.good), parse(t, "知らない行", tt.bad)).Differences
+		if len(ds) != 1 || ds[0].Kind != tt.kind {
+			t.Errorf("%s: %q", tt.kind, brief(ds))
+			continue
+		}
+		var got [2]int
+		for i, evs := range [][]obslog.Evidence{ds[0].Good, ds[0].Bad} {
+			if len(evs) > 0 {
+				got[i] = evs[0].Line
+			}
+		}
+		if got != tt.lines {
+			t.Errorf("%s: 根拠の行 = %v, want %v", tt.kind, got, tt.lines)
+		}
+	}
+}
+
+func TestR2_6_TruncatedFilters(t *testing.T) {
+	cut := parse(t, scenes(src("a", "x"), flt("f1", "clut_filter"), "Last log entry repeated for 4 more lines"))
+	full := parse(t, scenes(src("a", "x"), flt("f1", "clut_filter"), flt("f2", "crop_filter")))
+	if a, b := brief(Compare(cut, full).Differences), brief(Compare(full, cut).Differences); len(a)+len(b) != 0 {
+		t.Errorf("省略されたフィルターを追加や削除とした: %q %q", a, b)
+	}
+}
+
+func TestR4_1_Classes(t *testing.T) {
+	// 設計4章「素材の分類」の写し。
+	for class, ids := range map[string]string{
+		"capture": "game_capture window_capture monitor_capture display_capture screen_capture xshm_input xcomposite_input pipewire-desktop-capture-source pipewire-window-capture-source",
+		"browser": "browser_source",
+		"camera":  "dshow_input v4l2_input av_capture_input macos-avcapture macos-avcapture-fast pipewire-camera-source decklink-input aja_source",
+		"media":   "ffmpeg_source vlc_source slideshow",
+		"audio":   "wasapi_input_capture pulse_input_capture coreaudio_input_capture alsa_input_capture jack_output_capture sndio_output_capture oss_input_capture pipewire-audio-input-capture",
+		"other":   "image_source text_gdiplus color_source",
+	} {
+		for id := range strings.FieldsSeq(ids) {
+			if got := sourceClass(id); got != class {
+				t.Errorf("%s = %s, want %s", id, got, class)
+			}
+		}
+	}
+	for class, ids := range map[string]string{
+		"audio": "noise_suppress_filter noise_gate_filter compressor_filter limiter_filter expander_filter upward_compressor_filter gain_filter invert_polarity_filter basic_eq_filter vst_filter nvidia_audiofx_filter",
+		"video": "clut_filter crop_filter nv_blur_filter",
+	} {
+		for id := range strings.FieldsSeq(ids) {
+			if got := filterClass(id); got != class {
+				t.Errorf("%s = %s, want %s", id, got, class)
+			}
+		}
+	}
+}
+
 func TestR2_7_VisibilityAcrossVersions(t *testing.T) {
 	old := "OBS 30.0.0 (64-bit, windows)"
 	shown, hidden := scenes(src("画面", "game_capture")), scenes(src("画面", "game_capture")+" (disabled)")
+	up := Compare(parse(t, old, shown), parse(t, hidden)) // OBSを更新した後に調子が悪くなった形
+	if got := brief(up.Differences); len(got) != 1 || !slices.Contains(up.Unknowns, UnknownItem{"source.visibility", true, false}) {
+		t.Errorf("古い版から新しい版: %q %+v", got, up.Unknowns)
+	}
 	r := Compare(parse(t, hidden), parse(t, old, shown))
 	for _, d := range r.Differences {
 		if d.Kind != "obs.version" {

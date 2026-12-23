@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"net"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +77,9 @@ func TestR1_4_ExitCodes(t *testing.T) {
 		want string
 	}{
 		{"悪いログが読めない", []string{f[0], f[1]}, 1, "悪いログは、OBSのログとして"},
+		{"両方読めない", []string{f[1], f[1]}, 1, "良いログは、OBSのログとして"},
+		{"両方読めない(悪いほうも)", []string{f[1], f[1]}, 1, "悪いログは、OBSのログとして"},
+		{"JSONだけ", []string{"-json"}, 2, "2つ"},
 		{"ファイルがない", []string{filepath.Join(t.TempDir(), "none.txt"), f[0]}, 1, "良いログを開けませんでした"},
 		{"1つだけ", []string{f[0]}, 2, "2つ"},
 		{"3つ", []string{f[0], f[0], f[0]}, 2, "2つ"},
@@ -93,6 +98,74 @@ func TestR1_4_ExitCodes(t *testing.T) {
 	}
 	if code, out, _ := cli("-h"); code != 0 || !strings.Contains(out, "使い方") {
 		t.Errorf("-h: %d %q", code, out)
+	}
+}
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("書けない") }
+
+func TestR8_2_OutputFailure(t *testing.T) {
+	if code := run(context.Background(), []string{"-sample"}, brokenWriter{}, io.Discard, nil); code != 1 {
+		t.Errorf("出力に失敗したのに、終了コード %d", code)
+	}
+}
+
+func TestR1_2_DefaultLogDir(t *testing.T) {
+	var want string
+	switch runtime.GOOS {
+	case "windows":
+		t.Setenv("APPDATA", `C:\c`)
+		want = `C:\c\obs-studio\logs`
+	case "darwin":
+		t.Setenv("HOME", "/h")
+		want = "/h/Library/Application Support/obs-studio/logs"
+	default:
+		t.Setenv("XDG_CONFIG_HOME", "/c")
+		want = "/c/obs-studio/logs"
+	}
+	if got := defaultLogDir(); got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// 画面を出し、開こうとしたかと、表示した文と、最初の画面を返す。
+func screen(t *testing.T, args ...string) (opened bool, printed, body string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	r, w := io.Pipe()
+	done := make(chan int, 1)
+	go func() {
+		done <- run(ctx, args, w, io.Discard, func(string) error { opened = true; return errors.New("開けない") })
+		w.Close()
+	}()
+	first := make([]byte, 4096)
+	n, _ := r.Read(first)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, Timeout: 5 * time.Second}
+	res, err := c.Get(regexp.MustCompile(`http://\S+`).FindString(string(first[:n])))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	cancel()
+	rest, _ := io.ReadAll(r)
+	<-done
+	return opened, string(first[:n]) + string(rest), string(b)
+}
+
+func TestR1_2_R8_1_ScreenOptions(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "2026-12-20 20-00-00.txt"), []byte(okLog), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opened, printed, body := screen(t, "-logs", dir)
+	if !opened || !strings.Contains(printed, "ブラウザを開けませんでした") || !strings.Contains(body, "2026-12-20 20-00-00.txt") {
+		t.Errorf("opened=%v\n%s\n%s", opened, printed, body)
+	}
+	if opened, _, _ := screen(t, "-no-browser", "-logs", dir); opened {
+		t.Error("-no-browser なのに、ブラウザを開いた")
 	}
 }
 

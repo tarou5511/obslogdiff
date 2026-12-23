@@ -571,6 +571,111 @@ func TestR2_1_InterruptedPluginList(t *testing.T) {
 	}
 }
 
+func TestR2_1_R2_4_CRLF(t *testing.T) {
+	text := string(stamp(version, video("1920x1080", "1280x720", "60/1"), "audio settings reset:\n\tspeakers:        2", "  Loaded Modules:\n    a.dll", rule,
+		scenes("- scene 'S':", "    - source: 'a' (x)", "        - filter: 'f' (y)"), "[x264 encoder: 'simple_video_stream'] settings:\n\tbitrate: 1",
+		streamStart, total("simple_stream"), lagged("simple_stream", "5.0"), streamStop, video("640x480", "640x480", "10/1")))
+	lf, err1 := Parse([]byte(text))
+	crlf, err2 := Parse([]byte(strings.ReplaceAll(text, "\n", "\r\n")))
+	if err1 != nil || err2 != nil || !reflect.DeepEqual(lf, crlf) {
+		t.Errorf("改行の違いで結果が変わった\nLF   %+v\nCRLF %+v", lf, crlf)
+	}
+	if lf.Video.Base.V != (Resolution{1920, 1080}) || lf.RenderLag.Rate != 50 || len(lf.Filters.V) != 1 {
+		t.Errorf("比べる元の結果が違う: %+v", lf)
+	}
+}
+
+func TestR3_2_WhichSession(t *testing.T) {
+	str := func(rate string) string { return total("simple_stream") + "\n" + lagged("simple_stream", rate) }
+	for _, tt := range []struct {
+		name  string
+		lines []string
+		rate  Permille
+		where string
+	}{
+		{"2回目が悪い", []string{str("1.0"), str("9.0")}, 90, "配信の2回目"},
+		{"同じ値なら先の回", []string{str("5.0"), str("5.0")}, 50, "配信の1回目"},
+	} {
+		if m := mustParse(t, tt.lines...).RenderLag; m.Rate != tt.rate || !strings.Contains(m.Where, tt.where) {
+			t.Errorf("%s: %+v", tt.name, m)
+		}
+	}
+}
+
+func TestR3_2_R3_5_OutputNames(t *testing.T) {
+	if m := mustParse(t, total("rtmp multitrack video"), dropped("rtmp multitrack video", "4.0")).NetworkDrop; m.Rate != 40 {
+		t.Errorf("複数の画質の配信: %+v", m)
+	}
+	l := mustParse(t, total("adv_ffmpeg_output"), lagged("adv_ffmpeg_output", "4.0"))
+	if l.RenderLag.Rate != 40 || l.NetworkDrop.State != NoRecord {
+		t.Errorf("FFmpegでの録画: %+v", l)
+	}
+	l = mustParse(t, total("simple_file_output"), dropped("simple_file_output", "9.0"), total("simple_stream"))
+	if l.NetworkDrop.State != Measured || l.NetworkDrop.Rate != 0 {
+		t.Errorf("録画の回線の値を数えた: %+v", l.NetworkDrop)
+	}
+}
+
+func TestR3_8_R3_11_OpenSessions(t *testing.T) {
+	if m := mustParse(t, streamStart, total("simple_stream"), reconnect, streamStop).RenderLag; m.State != Measured || m.Partial {
+		t.Errorf("Stopの線で終わったのに、途中まで: %+v", m)
+	}
+	if m := mustParse(t, version, streamStart).RenderLag; m.State != Unknown || len(m.Evidence) != 1 || m.Evidence[0].Line != 2 {
+		t.Errorf("不明の根拠: %+v", m)
+	}
+}
+
+func TestR2_4_LastValuesWin(t *testing.T) {
+	src := func(scene, name string) string {
+		return scenes("- scene '"+scene+"':", "    - source: '"+name+"' (x)", "        - filter: 'F"+name+"' (y)")
+	}
+	l := mustParse(t, version, src("S1", "旧"), src("S2", "新"))
+	if len(l.Sources.V) != 1 || l.Sources.V[0].Name != "新" || len(l.Filters.V) != 1 || !reflect.DeepEqual(l.Scenes, []string{"S2"}) {
+		t.Errorf("前のシーンコレクションが残った: %+v", l.Config)
+	}
+	l = mustParse(t, video("1x1", "1x1", "60/1"), "video settings reset:\n\tbase resolution: 2x2")
+	if l.Video.FPS.Known || l.Video.Base.V.W != 2 {
+		t.Errorf("前の映像設定が残った: %+v", l.Video)
+	}
+	l = mustParse(t, version, "Available Video Adapters: ", "\tAdapter 0: G", "\t  Driver Version: 1", "Loading up D3D11 on adapter G (0)", "Loading up D3D11 on adapter H (1)")
+	if l.GPU.V != "H" || l.GPUDriver.Known {
+		t.Errorf("前のGPUのドライバーが残った: %+v", l.GPUDriver)
+	}
+	enc := func(name string) string { return "[x: '" + name + "'] settings:\n\tbitrate: 1" }
+	rec := []string{enc("simple_video_recording"), recStart, total("simple_file_output"), recStop}
+	l = mustParse(t, enc("simple_video_stream"), streamStart, strings.Join(rec, "\n"), strings.Join(rec, "\n"), total("simple_stream"), streamStop)
+	if len(l.Encoders.V) != 2 {
+		t.Errorf("配信中に録画だけ終わったとき、配信のエンコーダーを捨てた: %+v", l.Encoders.V)
+	}
+}
+
+func TestR2_5_Operations(t *testing.T) {
+	two := scenes("- scene 'A':", "    - source: 'x' (i)", "- scene 'B':", "    - source: 'x' (i) (disabled)")
+	for _, tt := range []struct {
+		name  string
+		lines []string
+		want  string
+	}{
+		{"別のシーンの表示は変えない", []string{two, "User set sceneitem 'x' (1) on scene 'B' to disabled"}, "x:true"},
+		{"両方のシーンで隠す", []string{two, "User set sceneitem 'x' (1) on scene 'A' to disabled"}, "x:false"},
+		{"シーンの改名の後に隠す", []string{two, "Source 'A' renamed to 'C'", "User set sceneitem 'x' (1) on scene 'C' to disabled"}, "x:false"},
+		{"足したシーンの素材は残る", []string{two, "User added scene 'N'", "User added source 'y' (i) to scene 'N'", "User Removed scene 'A'", "User Removed scene 'B'"}, "y:true"},
+		{"表示中と非表示が1つずつなら、消した後も表示", []string{scenes("- scene 'S':", "    - source: 'a' (i)", "    - source: 'a' (i) (disabled)"), "User Removed source 'a' (i) from scene 'S'"}, "a:true"},
+	} {
+		var got []string
+		for _, s := range mustParse(t, append([]string{version}, tt.lines...)...).Sources.V {
+			got = append(got, fmt.Sprintf("%s:%v", s.Name, s.Enabled))
+		}
+		if strings.Join(got, " ") != tt.want {
+			t.Errorf("%s: %v, want %s", tt.name, got, tt.want)
+		}
+	}
+	l := mustParse(t, version, scenes("- scene 'S':", "    - source: 'a' (i)", "        - filter: 'f' (y)"), "User removed filter 'f' (y) from source 'a'")
+	if len(l.Filters.V) != 0 {
+		t.Errorf("消したフィルターが残った: %+v", l.Filters.V)
+	}
+}
+
 func FuzzQ2_Parse(f *testing.F) {
 	full := stamp(version, video("1920x1080", "1280x720", "60/1"), scenes("- scene 'a':", "    - source: 'b' (game_capture)", "        - filter: 'c' (clut_filter)"),
 		"[x264 encoder: 'simple_video_stream'] settings:\n\tbitrate: 1", "User added source 'x' (y) to scene 'a'",

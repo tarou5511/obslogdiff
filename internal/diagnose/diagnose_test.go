@@ -119,6 +119,50 @@ func TestR2_3_R3_5_R3_8_Labels(t *testing.T) {
 	}
 }
 
+func TestR7_3_NamesFromEitherLog(t *testing.T) {
+	a, b := log(version, "CPU Name: hanako-PC", `open C:\Users\hanako\x`), log(version, "CPU Name: Z hanako-PC")
+	a.Name, b.Name = "a.txt", "b.txt"
+	for _, in := range [][2]Input{{a, b}, {b, a}} {
+		out, _ := json.Marshal(run(t, in[0], in[1]))
+		if bytes.Contains(out, []byte("hanako")) || !bytes.Contains(out, []byte("PC")) {
+			t.Errorf("片方のログにだけパスがあると、伏せられない: %s", out)
+		}
+	}
+}
+
+func TestR2_3_R3_10_R3_11_WhatIsUnknown(t *testing.T) {
+	const drop = "Output 'simple_stream': Number of dropped frames due to insufficient bandwidth/connection stalls: 4 (4.0%)"
+	r := run(t, log(version, "CPU Name: A", stream), log(version, stream, lag, drop, "==== Recording Start ===="))
+	s := r.Symptoms[0].Bad
+	if r.Headline != "「描画の遅れ」と「回線による欠落」が悪化しています。" || s.Label != "5.0%(途中まで)" || !s.Partial || !strings.Contains(s.Where, "配信の1回目") {
+		t.Errorf("Headline = %q, Bad = %+v", r.Headline, s)
+	}
+	if r.Good.Lines != 5 || r.Bad.Lines != 7 {
+		t.Errorf("行数 = %d, %d", r.Good.Lines, r.Bad.Lines)
+	}
+	where := func(r *Report) string {
+		for _, u := range r.Unknowns {
+			if u.Kind == "cpu" {
+				return u.Where
+			}
+		}
+		return ""
+	}
+	if a, b := where(r), where(run(t, log(version, stream), log(version, "CPU Name: A", stream))); a != "悪いログ" || b != "良いログ" {
+		t.Errorf("どちらのログで不明か: %s, %s", a, b)
+	}
+	const rec = "Output 'simple_file_output': stopping\nOutput 'simple_file_output': Total drawn frames: 216000"
+	if h := run(t, log(version, stream), log(version, rec)).Headline; !strings.HasPrefix(h, "「回線による欠落」を比べられないため") {
+		t.Errorf("Headline = %q", h)
+	}
+	if h := run(t, log(version), log(version)).Headline; !strings.HasPrefix(h, "症状を比べられないため") {
+		t.Errorf("Headline = %q", h)
+	}
+	if len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "可能性") {
+		t.Errorf("断定できないことを伝えていない: %q", r.Notes)
+	}
+}
+
 func TestR5_2_ByteIdentical(t *testing.T) {
 	var src []string
 	for i := range 40 {

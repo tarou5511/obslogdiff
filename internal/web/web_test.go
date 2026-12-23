@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tarou5511/obslogdiff/internal/diagnose"
 	"github.com/tarou5511/obslogdiff/internal/obslog"
 )
 
@@ -105,6 +107,47 @@ func TestR1_2_OnlyListedFiles(t *testing.T) {
 	}
 }
 
+func TestR1_2_ListLimit(t *testing.T) {
+	dir := t.TempDir()
+	for i := range maxLogs + 5 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("2026-01-01 %03d.TXT", i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := do(t, dir, request("GET", "/")).Body.String()
+	if n := strings.Count(body, "2026-01-01 "); n != maxLogs*4 { // 良い・悪いの2つの一覧に、値と表示で2回ずつ
+		t.Errorf("%d回出た", n)
+	}
+	if !strings.Contains(body, fmt.Sprintf("%03d.TXT", maxLogs+4)) || strings.Contains(body, " 000.TXT") {
+		t.Error("新しいほうを残していない")
+	}
+}
+
+func TestR1_2_UploadWins(t *testing.T) {
+	body := do(t, logDir(t), request("POST", "/compare", field{"good_file", "選んだ.txt", good}, field{name: "good", value: "2026-12-10 20-00-00.txt"}, field{name: "bad", value: "2026-12-20 20-00-00.txt"})).Body.String()
+	if !strings.Contains(body, "選んだ.txt") || strings.Contains(body, "2026-12-10") {
+		t.Error("両方選んだとき、ファイルのほうを使っていない")
+	}
+}
+
+func TestR1_4_BrokenUpload(t *testing.T) {
+	r := request("POST", "/compare", field{"good_file", "a", good}, field{"bad_file", "b", bad})
+	b, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(b[:len(b)-80]))
+	if rec := do(t, "", r); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "最後まで読めませんでした") {
+		t.Errorf("途中で切れた送信を受け付けた: %d", rec.Code)
+	}
+}
+
+func TestR7_4_EmptyToken(t *testing.T) {
+	r := httptest.NewRequest("GET", "http://"+host+"/", nil)
+	r.AddCookie(&http.Cookie{Name: "obslogdiff_4321", Value: ""})
+	rec := httptest.NewRecorder()
+	if New(Options{Host: host}).ServeHTTP(rec, r); rec.Code != http.StatusForbidden {
+		t.Errorf("合言葉が空のとき、だれでも開ける: %d", rec.Code)
+	}
+}
+
 func TestR7_3_ListHidesFileNames(t *testing.T) {
 	dir := logDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "a@mail.example.com.txt"), []byte(good), 0o600); err != nil {
@@ -130,6 +173,7 @@ func TestR1_3_R1_4_Errors(t *testing.T) {
 	}{
 		{"大きすぎる", []field{{"good_file", "a", big}, {"bad_file", "b", good}}, []string{"良いログが大きすぎて", "20MB"}},
 		{"両方だめ", []field{{"good_file", "a", "x"}, {"bad_file", "b", ""}}, []string{"良いログは、OBSのログとして", "悪いログは、OBSのログとして"}},
+		{"両方とも大きすぎる", []field{{"good_file", "a", big}, {"bad_file", "b", big}}, []string{"良いログが大きすぎて", "悪いログが大きすぎて"}},
 		{"未選択", []field{{"good_file", "a", good}, {"bad", "", ""}}, []string{"悪いログを選んでください"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -230,6 +274,47 @@ func TestR7_4_TokenBecomesCookie(t *testing.T) {
 	}
 	if rec := do(t, "", httptest.NewRequest("GET", "http://"+host+"/?t=wrong", nil)); rec.Code != http.StatusForbidden {
 		t.Errorf("誤った合言葉で開いた: %d", rec.Code)
+	}
+}
+
+// fixture は、値の取り違えが分かるように、項目ごとに違う文字を入れた結果。
+func fixture(ranked bool) *diagnose.Report {
+	one := func(line int, text string) []diagnose.Evidence { return []diagnose.Evidence{{Line: line, Text: text}} }
+	r := &diagnose.Report{
+		Good: diagnose.File{Name: "名良"}, Bad: diagnose.File{Name: "名悪"}, Conclusion: "worsened", Headline: "見出し", Ranked: ranked,
+		Symptoms: []diagnose.Symptom{{Label: "描画の遅れ", Verdict: "worsened", VerdictLabel: "悪化",
+			Good: diagnose.Measure{Label: "0.5%", Evidence: one(11, "症状良")}, Bad: diagnose.Measure{Label: "5.0%", Evidence: one(22, "症状悪")}}},
+		Findings: []diagnose.Finding{{Title: "題", Subject: "対象", After: "新", Detail: "詳しく", Good: one(33, "違良"), Bad: one(44, "違悪")}},
+		Unknowns: []diagnose.Unknown{{Label: "GPU", Where: "悪いログ"}}, Notes: []string{"注意書き"},
+	}
+	if f := &r.Findings[0]; ranked {
+		f.Rank, f.Likelihood, f.LikelihoodLabel, f.Reason, f.NextSteps = 1, "high", "高", "理由文", []string{"次の一手"}
+	}
+	return r
+}
+
+// visible は、画面に見える文字だけを、読む順に並べる。
+func visible(t *testing.T, v view) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := page.Execute(&b, v); err != nil {
+		t.Fatal(err)
+	}
+	_, main, _ := strings.Cut(b.String(), "<main>")
+	main, _, _ = strings.Cut(main, "</main>")
+	return strings.Join(strings.Fields(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(main, " ")), " ")
+}
+
+func TestR3_1_R3_4_R6_1_R6_2_PageLayout(t *testing.T) {
+	const head = "見出し 良いログ: 名良 / 悪いログ: 名悪 症状 症状 良い日 悪い日 判定 描画の遅れ 0.5% 5.0% 悪化 症状の根拠の行 描画の遅れ 良いログ 11行目 症状良 悪いログ 22行目 症状悪 "
+	const tail = "根拠の行 良いログ 33行目 違良 悪いログ 44行目 違悪 読み取れず、比べられなかった項目 GPU(悪いログ) 注意書き 別のログを比べる"
+	for ranked, middle := range map[bool]string{
+		true:  "関係していそうな違い(可能性の高い順) 可能性: 高 題: 対象 なし → 新 詳しく 理由文 次に試すこと 次の一手 ",
+		false: "違いの一覧(順位なし) 題: 対象 なし → 新 詳しく ",
+	} {
+		if got := visible(t, view{Report: fixture(ranked)}); got != head+middle+tail {
+			t.Errorf("ranked=%v\ngot  %s\nwant %s", ranked, got, head+middle+tail)
+		}
 	}
 }
 
