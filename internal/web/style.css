@@ -36,7 +36,7 @@ button { min-height: 2.75rem; padding: .4rem 2rem; font: inherit; font-weight: 7
 table { width: 100%; border-collapse: collapse; background: var(--card); }
 th, td { padding: .5rem .75rem; border: 1px solid var(--line); text-align: left; }
 td { font-variant-numeric: tabular-nums; }
-.tag { display: inline-block; padding: 0 .6rem; border-radius: 4px; font-size: .9rem; font-weight: 700; background: var(--low-bg); color: var(--low); }
+.tag { display: inline-block; white-space: nowrap; padding: 0 .6rem; border-radius: 4px; font-size: .9rem; font-weight: 700; background: var(--low-bg); color: var(--low); }
 .tag.high, .tag.worsened { background: var(--high-bg); color: var(--high); }
 .tag.medium, .tag.incomparable { background: var(--mid-bg); color: var(--mid); }
 .tag.not_worsened { background: var(--ok-bg); color: var(--ok); }
@@ -50,7 +50,8 @@ td { font-variant-numeric: tabular-nums; }
 .next { margin-top: .6rem; font-weight: 700; }
 details { margin-top: .5rem; }
 summary { cursor: pointer; padding: .3rem 0; color: var(--link); }
-.lines { padding: 0; list-style: none; font-size: .85rem; }
+details p { margin: .4rem 0 0; }
+.lines { margin: 0 0 .4rem; padding: 0; list-style: none; font-size: .85rem; }
 .lines span { color: var(--sub); }
 code { font-family: ui-monospace, Consolas, monospace; }
 footer { margin-top: 2rem; border-top: 1px solid var(--line); }

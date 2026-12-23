@@ -2,6 +2,7 @@
 package redact
 
 import (
+	"bytes"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -34,6 +35,8 @@ var (
 // common は、ありふれていて個人を示さない名前。パスの外でも伏せると、必要な文字まで消える。
 var common = []string{"admin", "administrator", "default", "desktop", "home", "obs", "owner", "public", "stream", "user", "users", "windows"}
 
+const maxName = 256 // ユーザー名とみなす長さ(バイト)
+
 // Redactor は、ログから見つけたユーザー名も伏せる。
 type Redactor struct{ names []*regexp.Regexp }
 
@@ -41,14 +44,12 @@ type Redactor struct{ names []*regexp.Regexp }
 func New(logs ...[]byte) *Redactor {
 	seen := map[string]bool{}
 	for _, log := range logs {
-		for _, m := range homePath.FindAllSubmatchIndex(log, -1) {
-			end := m[5]
-			if end >= len(log) || log[end] != '\\' && log[end] != '/' {
-				continue // 区切りがないと、どこまでが名前か分からない
-			}
-			name := strings.ToLower(strings.ToValidUTF8(string(log[m[4]:end]), ""))
-			if len([]rune(name)) >= 2 && (!isASCII(name) || len(name) >= 3) && !slices.Contains(common, name) {
-				seen[name] = true
+		for i := range log {
+			if raw := nameAt(log[i:]); raw != nil {
+				name := strings.ToLower(strings.ToValidUTF8(string(raw), ""))
+				if (len(name) >= 3 || !isASCII(name)) && !slices.Contains(common, name) {
+					seen[name] = true
+				}
 			}
 		}
 	}
@@ -68,6 +69,26 @@ func New(logs ...[]byte) *Redactor {
 		r.names = append(r.names, regexp.MustCompile(`(?i)`+regexp.QuoteMeta(n)))
 	}
 	return r
+}
+
+// nameAt は、s が「\\Users\\名前\\」の形で始まれば、名前を返す。大きなログの全部の位置で呼ぶので、正規表現を使わない。
+func nameAt(s []byte) []byte {
+	if s[0] != '\\' && s[0] != '/' {
+		return nil
+	}
+	for _, dir := range []string{"users", "home"} {
+		if len(s) <= len(dir)+1 || !strings.EqualFold(string(s[1:len(dir)+1]), dir) {
+			continue
+		}
+		rest := s[len(dir)+1:]
+		name := bytes.TrimLeft(rest, `\/`)
+		end := bytes.IndexAny(name[:min(len(name), maxName)], "\\/:*?\"<>|\r\n\t")
+		if len(name) == len(rest) || end <= 0 || name[end] != '\\' && name[end] != '/' {
+			return nil // 区切りがないと、どこまでが名前か分からない
+		}
+		return name[:end]
+	}
+	return nil
 }
 
 // String は、個人情報を伏せ、画面を乱す制御文字を除く。
