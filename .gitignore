@@ -1,0 +1,26 @@
+# 手元だけの設定とメモ
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# 秘密情報
+.env
+.env.*
+*.pem
+*.key
+
+# 実際のOBSログ(個人情報を含むため入れない)
+# 見本ログは自作のものだけを testdata/ に置く
+*.log
+/logs/
+/private/
+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *.txt
+
+# ビルドとテストの生成物
+/obslogdiff
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+*.prof
