@@ -21,7 +21,7 @@
 | 画面 | `html/template` とCSS | TypeScriptを使わない。JavaScriptなしで動く画面にする |
 | 外部ライブラリ | 原則なし(標準ライブラリだけ) | 配布と点検を簡単にする |
 | テスト | `go test`、ファズテスト、ベンチマーク | Goの標準機能でそろう |
-| 自動確認 | GitHub Actions | 公開時に追加する |
+| 自動確認 | GitHub Actions | 公開リポジトリで、Windows・Mac・Linuxのテストを毎回動かせる |
 
 ### 選ばなかったもの
 
