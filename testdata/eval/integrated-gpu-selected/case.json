@@ -1,0 +1,11 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "gpu",
+      "gpu.driver"
+    ],
+    "subject": ""
+  },
+  "why": "OBSが使うGPUが単体のGPUからCPU内蔵のGPUに変わり、合成の処理能力が大きく落ちた。"
+}

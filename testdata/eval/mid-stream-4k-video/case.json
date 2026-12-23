@@ -1,0 +1,10 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "source.added"
+    ],
+    "subject": "4K背景ループ"
+  },
+  "why": "配信の開始直後に足した4K動画の素材は、再生と縮小でGPUを使い続けるため、描画が遅れる。"
+}

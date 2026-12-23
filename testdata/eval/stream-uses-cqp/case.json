@@ -1,0 +1,11 @@
+{
+  "symptom": "network_drop",
+  "cause": {
+    "kinds": [
+      "encoder.rate_control",
+      "encoder.quality"
+    ],
+    "subject": ""
+  },
+  "why": "配信のレート制御がCBRからCQPに変わって送信量の上限がなくなり、動きの激しい場面で回線があふれる。"
+}

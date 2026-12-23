@@ -1,0 +1,10 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "encoder.type"
+    ],
+    "subject": ""
+  },
+  "why": "専用回路で圧縮するNVENCからCPUで圧縮するx264に変わり、ゲームとCPUを取り合って圧縮が遅れる。"
+}

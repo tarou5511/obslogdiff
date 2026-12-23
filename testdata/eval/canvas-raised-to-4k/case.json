@@ -1,0 +1,10 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "video.base_resolution"
+    ],
+    "subject": ""
+  },
+  "why": "基本の解像度を1080pから4Kにすると合成する画素が4倍になり、出力が1080pのままでもGPUの負荷が大きく増える。"
+}

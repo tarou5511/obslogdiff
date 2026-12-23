@@ -1,0 +1,3 @@
+# 見本ログと期待値は1バイト単位で比べるため、どのOSでも改行をLFにそろえる
+* text=auto eol=lf
+*.png binary

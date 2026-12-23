@@ -1,0 +1,10 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "encoder.option"
+    ],
+    "subject": ""
+  },
+  "why": "NVENCのマルチパスを無効からフル解像度の2回処理に変えると、4K60では圧縮回路の仕事がほぼ倍になり間に合わない。"
+}

@@ -1,0 +1,10 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "source.enabled"
+    ],
+    "subject": "3Dステージ背景"
+  },
+  "why": "隠してあった動く3D背景のブラウザー素材が表示され、毎コマGPUで描くため描画が遅れる。"
+}

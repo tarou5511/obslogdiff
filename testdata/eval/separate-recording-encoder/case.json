@@ -1,0 +1,10 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "encoder.added"
+    ],
+    "subject": ""
+  },
+  "why": "録画が配信と圧縮を共用していたのに、録画専用のx264がもう1つ動き、CPUで2本を同時に圧縮することになった。"
+}

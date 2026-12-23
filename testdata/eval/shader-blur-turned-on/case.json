@@ -1,0 +1,10 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "filter.enabled"
+    ],
+    "subject": "ガウスぼかし"
+  },
+  "why": "無効だったシェーダーのぼかしが有効になり、全画面のゲーム映像を毎コマ何度も読み取って処理するためGPUの負荷が増える。"
+}

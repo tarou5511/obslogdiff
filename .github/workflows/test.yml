@@ -1,0 +1,40 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # 外部ライブラリを使わないため、go.sum がない
+      - run: go vet ./...
+      - run: go test ./...
+      - name: 並列処理の検査
+        if: runner.os == 'Linux'
+        run: go test -race ./...
+      - name: 書式の確認
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)"
+      - name: 要件番号の対応の確認
+        if: runner.os == 'Linux'
+        run: go run .claude/skills/spec-design/scripts/trace.go
+      - name: 正解率の計算
+        if: runner.os == 'Linux'
+        run: go run ./cmd/evaluate testdata/eval

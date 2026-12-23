@@ -1,0 +1,10 @@
+{
+  "symptom": "network_drop",
+  "cause": {
+    "kinds": [
+      "source.added"
+    ],
+    "subject": "別PCの映像"
+  },
+  "why": "別PCの映像をNDIで受け取る素材が大量の通信を行い、配信と同じ無線の回線を取り合う。"
+}

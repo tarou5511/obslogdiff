@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Report}}比較の結果{{else if .Errors}}読み込めませんでした{{else}}ログを選ぶ{{end}} - obslogdiff</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><p class="brand"><a href="/">obslogdiff</a></p><p>OBSの調子の良い日と悪い日のログを比べます</p></header>
+<main>
+{{- if .Report}}{{template "result" .Report}}{{else}}{{template "form" .}}{{end}}
+</main>
+<footer><p>ログはこのPCの中だけで読みます。外部への送信も、保存もしません。</p></footer>
+</body>
+</html>
+
+{{define "form"}}
+<h1>2つのログを選ぶ</h1>
+{{- if .Errors}}
+<div class="error" role="alert"><p><strong>比べられませんでした</strong></p><ul>{{range .Errors}}<li>{{.}}</li>{{end}}</ul></div>
+{{- end}}
+<form method="post" action="/compare" enctype="multipart/form-data">
+<div class="sides">
+<fieldset class="good"><legend>良いログ(調子の良い日)</legend>
+{{- if .Logs}}
+<label for="good">一覧から選ぶ(新しい順)</label>
+<select id="good" name="good"><option value="">選んでください</option>{{range .Logs}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select>
+{{- end}}
+<label for="good_file">{{if .Logs}}または、{{end}}ファイルを選ぶ</label>
+<input type="file" id="good_file" name="good_file" accept=".txt,text/plain">
+</fieldset>
+<fieldset class="bad"><legend>悪いログ(調子の悪い日)</legend>
+{{- if .Logs}}
+<label for="bad">一覧から選ぶ(新しい順)</label>
+<select id="bad" name="bad"><option value="">選んでください</option>{{range .Logs}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select>
+{{- end}}
+<label for="bad_file">{{if .Logs}}または、{{end}}ファイルを選ぶ</label>
+<input type="file" id="bad_file" name="bad_file" accept=".txt,text/plain">
+</fieldset>
+</div>
+{{- if .Logs}}<p class="hint">両方選んだときは、ファイルのほうを使います。</p>
+{{- else}}<p class="hint">OBSのログの保存先が見つからないため、一覧はありません。OBSの「ヘルプ」→「ログファイル」から保存先を開けます。</p>{{end}}
+<p><button type="submit">比べる</button> <a class="sub" href="/sample">見本で試す</a></p>
+</form>
+{{end}}
+
+{{define "result"}}
+{{- if .Sample}}<p class="note" role="note">これは見本のログの結果です。あなたのログではありません。</p>{{end}}
+<h1 class="{{.Conclusion}}">{{.Headline}}</h1>
+<p class="files">良いログ: <b>{{.Good.Name}}</b> / 悪いログ: <b>{{.Bad.Name}}</b></p>
+<section aria-labelledby="symptoms">
+<h2 id="symptoms">症状</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">症状</th><th scope="col">良い日</th><th scope="col">悪い日</th><th scope="col">判定</th></tr></thead>
+<tbody>{{range .Symptoms}}
+<tr><th scope="row">{{.Label}}</th><td>{{.Good.Label}}</td><td>{{.Bad.Label}}</td><td><span class="tag {{.Verdict}}">{{.VerdictLabel}}</span></td></tr>{{end}}
+</tbody></table></div>
+<details><summary>症状の根拠の行</summary>{{range .Symptoms}}{{if or .Good.Evidence .Bad.Evidence}}<h3>{{.Label}}</h3>{{template "lines" .Good.Evidence}}{{with .Bad.Evidence}}<p>悪いログ</p>{{template "rows" .}}{{end}}{{end}}{{end}}</details>
+</section>
+<section aria-labelledby="findings">
+<h2 id="findings">{{if .Ranked}}関係していそうな違い(可能性の高い順){{else}}違いの一覧(順位なし){{end}}</h2>
+{{- $ranked := .Ranked}}
+{{- if not .Findings}}<p>違いは見つかりませんでした。</p>{{end}}
+<ol class="findings{{if not $ranked}} plain{{end}}">{{range .Findings}}
+<li class="{{.Likelihood}}">
+<h3>{{if $ranked}}<span class="tag {{.Likelihood}}">{{if eq .Likelihood "unknown"}}{{.LikelihoodLabel}}{{else}}可能性: {{.LikelihoodLabel}}{{end}}</span> {{end}}{{.Title}}{{if .Subject}}: {{.Subject}}{{end}}</h3>
+<p class="change">{{change .}}</p>
+{{- if .Detail}}<p>{{.Detail}}</p>{{end}}
+{{- if .Reason}}<p>{{.Reason}}</p>{{end}}
+{{- if .NextSteps}}<p class="next">次に試すこと</p><ul>{{range .NextSteps}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<details><summary>根拠の行</summary>{{template "lines" .Good}}{{with .Bad}}<p>悪いログ</p>{{template "rows" .}}{{end}}</details>
+</li>{{end}}
+</ol>
+</section>
+{{- if .Unknowns}}
+<section aria-labelledby="unknowns">
+<h2 id="unknowns">読み取れず、比べられなかった項目</h2>
+<ul>{{range .Unknowns}}<li>{{.Label}}({{.Where}})</li>{{end}}</ul>
+</section>
+{{- end}}
+{{range .Notes}}<p class="hint">{{.}}</p>{{end}}
+<p><a class="sub" href="/">別のログを比べる</a></p>
+{{end}}
+
+{{define "lines"}}{{with .}}<p>良いログ</p>{{template "rows" .}}{{end}}{{end}}
+{{define "rows"}}<ul class="lines">{{range .}}<li><span>{{.Line}}行目</span> <code>{{.Text}}</code></li>{{end}}</ul>{{end}}

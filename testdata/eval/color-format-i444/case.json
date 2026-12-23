@@ -1,0 +1,10 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "video.format"
+    ],
+    "subject": ""
+  },
+  "why": "色の形式がNV12からI444になると色の情報が4倍に増え、CPUで圧縮するx264の負荷が大きく上がる。"
+}

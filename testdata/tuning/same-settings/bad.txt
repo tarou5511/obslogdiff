@@ -1,0 +1,61 @@
+20:00:00.000: CPU Name: Example CPU 8-Core Processor
+20:00:00.013: CPU Speed: 3600MHz
+20:00:00.026: Physical Cores: 8, Logical Cores: 16
+20:00:00.039: Physical Memory: 16304MB Total, 9052MB Free
+20:00:00.052: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4602; 64-bit)
+20:00:00.065: Portable mode: false
+20:00:00.078: OBS 33.0.3 (64-bit, windows)
+20:00:00.091: ---------------------------------
+20:00:00.104: audio settings reset:
+20:00:00.104: 	samples per sec: 44100
+20:00:00.104: 	speakers:        2
+20:00:00.117: ---------------------------------
+20:00:00.130: Initializing D3D11...
+20:00:00.143: Available Video Adapters: 
+20:00:00.156: 	Adapter 0: Example GPU 3060
+20:00:00.169: 	  Driver Version: 32.0.15.7000
+20:00:00.182: Loading up D3D11 on adapter Example GPU 3060 (0)
+20:00:00.195: ---------------------------------
+20:00:00.208: video settings reset:
+20:00:00.208: 	base resolution:   1920x1080
+20:00:00.208: 	output resolution: 1920x1080
+20:00:00.208: 	downscale filter:  Bicubic
+20:00:00.208: 	fps:               60/1
+20:00:00.208: 	format:            NV12
+20:00:00.208: 	YUV mode:          Rec. 709/Partial
+20:00:00.221: ---------------------------------
+20:00:00.234:   Loaded Modules:
+20:00:00.247:     win-capture.dll
+20:00:00.260:     obs-browser.dll
+20:00:00.273:     obs-ffmpeg.dll
+20:00:00.286:     obs-x264.dll
+20:00:00.299:     obs-nvenc.dll
+20:00:00.312:     example-dock.dll
+20:00:00.325: ---------------------------------
+20:00:00.338: ==== Startup complete ===============================================
+20:00:00.351: ------------------------------------------------
+20:00:00.364: Loaded scenes:
+20:00:00.377: - scene 'メイン':
+20:00:00.390:     - source: 'ゲーム画面' (game_capture)
+20:00:00.403:     - source: '枠' (image_source)
+20:00:00.416:     - source: 'マイク' (wasapi_input_capture)
+20:00:00.429:         - filter: '雑音' (noise_suppress_filter_v2)
+20:00:00.442: ------------------------------------------------
+20:01:00.442: [obs-nvenc: 'simple_video_stream'] settings:
+20:01:00.442: 	codec:        H.264
+20:01:00.442: 	rate_control: CBR
+20:01:00.442: 	bitrate:      6000
+20:01:00.442: 	keyint:       120
+20:01:00.442: 	preset:       p5
+20:01:00.442: 	tuning:       hq
+20:01:00.442: 	multipass:    qres
+20:01:00.442: 	profile:      high
+20:01:00.442: 	lookahead:    false (0 frames)
+20:01:00.442: 	width:        1920
+20:01:00.442: 	height:       1080
+20:01:00.455: ==== Streaming Start ===============================================
+21:31:03.455: Output 'simple_stream': stopping
+21:31:03.468: Output 'simple_stream': Total frames output: 324000
+21:31:03.481: Output 'simple_stream': Total drawn frames: 316872 (324000 attempted)
+21:31:03.494: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 7128 (2.2%)
+21:31:03.507: ==== Streaming Stop ================================================

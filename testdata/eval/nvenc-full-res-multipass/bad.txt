@@ -1,0 +1,99 @@
+20:03:15.619: CPU Name: Sample CPU 12-Core Processor
+20:03:15.619: CPU Speed: 3800MHz
+20:03:15.619: Physical Cores: 12, Logical Cores: 24
+20:03:15.619: Physical Memory: 32688MB Total, 17500MB Free
+20:03:15.619: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4317; 64-bit)
+20:03:15.620: Running as administrator: false
+20:03:15.640: Current Date/Time: 2026-12-08, 20:03:15
+20:03:15.640: Browser Hardware Acceleration: true
+20:03:15.654: Portable mode: false
+20:03:15.682: OBS 31.0.3 (64-bit, windows)
+20:03:15.710: ---------------------------------
+20:03:15.711: ---------------------------------
+20:03:15.728: audio settings reset:
+20:03:15.728: 	samples per sec: 48000
+20:03:15.728: 	speakers:        2
+20:03:15.730: ---------------------------------
+20:03:15.764: Initializing D3D11...
+20:03:15.795: Available Video Adapters: 
+20:03:15.796: 	Adapter 0: Example GPU N80
+20:03:15.796: 	  Dedicated VRAM: 17179869184 (16.0 GiB)
+20:03:15.797: 	  Driver Version: 32.0.15.6094
+20:03:15.857: Loading up D3D11 on adapter Example GPU N80 (0)
+20:03:15.947: D3D11 loaded successfully, feature level used: b000
+20:03:16.197: ---------------------------------
+20:03:16.197: video settings reset:
+20:03:16.197: 	base resolution:   3840x2160
+20:03:16.197: 	output resolution: 3840x2160
+20:03:16.197: 	downscale filter:  Bicubic
+20:03:16.197: 	fps:               60/1
+20:03:16.197: 	format:            NV12
+20:03:16.197: 	YUV mode:          Rec. 709/Partial
+20:03:16.200: NV12 texture support enabled
+20:03:16.205: Audio monitoring device:
+20:03:16.205: 	name: Default
+20:03:16.205: 	id: default
+20:03:16.206: ---------------------------------
+20:03:17.106: ---------------------------------
+20:03:17.106:   Loaded Modules:
+20:03:17.106:     win-wasapi.dll
+20:03:17.106:     win-dshow.dll
+20:03:17.106:     win-capture.dll
+20:03:17.106:     vlc-video.dll
+20:03:17.106:     text-freetype2.dll
+20:03:17.106:     rtmp-services.dll
+20:03:17.106:     obs-x264.dll
+20:03:17.106:     obs-websocket.dll
+20:03:17.106:     obs-webrtc.dll
+20:03:17.106:     obs-vst.dll
+20:03:17.106:     obs-transitions.dll
+20:03:17.106:     obs-text.dll
+20:03:17.106:     obs-qsv11.dll
+20:03:17.106:     obs-outputs.dll
+20:03:17.106:     obs-filters.dll
+20:03:17.106:     obs-ffmpeg.dll
+20:03:17.106:     obs-browser.dll
+20:03:17.106:     image-source.dll
+20:03:17.106:     frontend-tools.dll
+20:03:17.106:     decklink.dll
+20:03:17.106:     coreaudio-encoder.dll
+20:03:17.106:     obs-nvenc.dll
+20:03:17.106:     nv-filters.dll
+20:03:17.106: ---------------------------------
+20:03:17.166: ==== Startup complete ===============================================
+20:03:17.170: All scene data cleared
+20:03:17.170: ------------------------------------------------
+20:03:17.190: [Loaded global audio device]: 'デスクトップ音声'
+20:03:17.210: [Loaded global audio device]: 'マイク'
+20:03:17.360: Switched to scene '4K録画'
+20:03:17.361: ------------------------------------------------
+20:03:17.361: Loaded scenes:
+20:03:17.361: - scene '4K録画':
+20:03:17.361:     - source: 'ゲーム画面' (game_capture)
+20:03:17.361:     - source: 'カメラ' (dshow_input)
+20:03:17.361:         - filter: '切り抜き' (crop_filter)
+20:03:17.361:     - source: 'チャット欄' (browser_source)
+20:03:17.361: - scene '編集用':
+20:03:17.361:     - source: 'ウィンドウ' (window_capture)
+20:03:17.361:     - source: '編集メモ' (text_gdiplus_v3)
+20:03:17.361: ------------------------------------------------
+20:05:36.289: [obs-nvenc: 'advanced_video_recording'] settings:
+20:05:36.289: 	codec:        HEVC
+20:05:36.289: 	rate_control: CBR
+20:05:36.289: 	bitrate:      65000
+20:05:36.289: 	keyint:       120
+20:05:36.289: 	preset:       p6
+20:05:36.289: 	tuning:       hq
+20:05:36.289: 	multipass:    fullres
+20:05:36.289: 	profile:      main
+20:05:36.289: 	width:        3840
+20:05:36.289: 	height:       2160
+20:05:36.289: 	b-frames:     2
+20:05:36.289: 	lookahead:    false (0 frames)
+20:05:36.837: ==== Recording Start ===============================================
+21:26:36.171: Output 'adv_file_output': stopping
+21:26:36.172: Output 'adv_file_output': Total frames output: 291588
+21:26:36.172: Output 'adv_file_output': Total drawn frames: 289835 (291592 attempted)
+21:26:36.172: Output 'adv_file_output': Number of lagged frames due to rendering lag/stalls: 1757 (0.6%)
+21:26:36.207: Video stopped, number of skipped frames due to encoding lag: 27994/291594 (9.6%)
+21:26:36.226: ==== Recording Stop ================================================

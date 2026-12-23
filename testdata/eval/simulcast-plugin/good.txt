@@ -1,0 +1,107 @@
+20:30:34.044: CPU Name: Example CPU 8-Core Processor
+20:30:34.044: CPU Speed: 3600MHz
+20:30:34.044: Physical Cores: 8, Logical Cores: 16
+20:30:34.044: Physical Memory: 16304MB Total, 7657MB Free
+20:30:34.044: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4317; 64-bit)
+20:30:34.045: Running as administrator: false
+20:30:34.049: Current Date/Time: 2026-11-19, 20:30:34
+20:30:34.049: Browser Hardware Acceleration: true
+20:30:34.056: Portable mode: false
+20:30:34.079: OBS 31.0.3 (64-bit, windows)
+20:30:34.081: ---------------------------------
+20:30:34.082: ---------------------------------
+20:30:34.111: audio settings reset:
+20:30:34.111: 	samples per sec: 48000
+20:30:34.111: 	speakers:        2
+20:30:34.113: ---------------------------------
+20:30:34.133: Initializing D3D11...
+20:30:34.135: Available Video Adapters: 
+20:30:34.148: 	Adapter 0: Example GPU N60
+20:30:34.148: 	  Dedicated VRAM: 8589934592 (8.0 GiB)
+20:30:34.149: 	  Driver Version: 32.0.15.6094
+20:30:34.209: Loading up D3D11 on adapter Example GPU N60 (0)
+20:30:34.299: D3D11 loaded successfully, feature level used: b000
+20:30:34.549: ---------------------------------
+20:30:34.549: video settings reset:
+20:30:34.549: 	base resolution:   1920x1080
+20:30:34.549: 	output resolution: 1280x720
+20:30:34.549: 	downscale filter:  Bicubic
+20:30:34.549: 	fps:               60/1
+20:30:34.549: 	format:            NV12
+20:30:34.549: 	YUV mode:          Rec. 709/Partial
+20:30:34.552: NV12 texture support enabled
+20:30:34.557: Audio monitoring device:
+20:30:34.557: 	name: Default
+20:30:34.557: 	id: default
+20:30:34.558: ---------------------------------
+20:30:35.458: ---------------------------------
+20:30:35.458:   Loaded Modules:
+20:30:35.458:     tuna.dll
+20:30:35.458:     win-wasapi.dll
+20:30:35.458:     win-dshow.dll
+20:30:35.458:     win-capture.dll
+20:30:35.458:     vlc-video.dll
+20:30:35.458:     text-freetype2.dll
+20:30:35.458:     rtmp-services.dll
+20:30:35.458:     obs-x264.dll
+20:30:35.458:     obs-websocket.dll
+20:30:35.458:     obs-webrtc.dll
+20:30:35.458:     obs-vst.dll
+20:30:35.458:     obs-transitions.dll
+20:30:35.458:     obs-text.dll
+20:30:35.458:     obs-qsv11.dll
+20:30:35.458:     obs-outputs.dll
+20:30:35.458:     obs-filters.dll
+20:30:35.458:     obs-ffmpeg.dll
+20:30:35.458:     obs-browser.dll
+20:30:35.458:     image-source.dll
+20:30:35.458:     frontend-tools.dll
+20:30:35.458:     decklink.dll
+20:30:35.458:     coreaudio-encoder.dll
+20:30:35.458:     obs-nvenc.dll
+20:30:35.458:     nv-filters.dll
+20:30:35.458: ---------------------------------
+20:30:35.518: ==== Startup complete ===============================================
+20:30:35.522: All scene data cleared
+20:30:35.522: ------------------------------------------------
+20:30:35.542: [Loaded global audio device]: 'デスクトップ音声'
+20:30:35.562: [Loaded global audio device]: 'マイク'
+20:30:35.712: Switched to scene 'メイン'
+20:30:35.713: ------------------------------------------------
+20:30:35.713: Loaded scenes:
+20:30:35.713: - scene 'メイン':
+20:30:35.713:     - source: 'ゲーム画面' (game_capture)
+20:30:35.713:     - source: 'カメラ' (dshow_input)
+20:30:35.713:     - source: 'コメント' (browser_source)
+20:30:35.713: - scene '告知':
+20:30:35.713:     - source: '告知画像' (image_source)
+20:30:35.713:     - source: '配信タイトル' (text_gdiplus_v3)
+20:30:35.713: ------------------------------------------------
+20:32:09.398: ---------------------------------
+20:32:09.398: video settings reset:
+20:32:09.398: 	base resolution:   1920x1080
+20:32:09.398: 	output resolution: 1920x1080
+20:32:09.398: 	downscale filter:  Bicubic
+20:32:09.398: 	fps:               60/1
+20:32:09.398: 	format:            NV12
+20:32:09.398: 	YUV mode:          Rec. 709/Partial
+20:33:54.877: [obs-nvenc: 'advanced_video_stream'] settings:
+20:33:54.877: 	codec:        H.264
+20:33:54.877: 	rate_control: CBR
+20:33:54.877: 	bitrate:      6000
+20:33:54.877: 	keyint:       120
+20:33:54.877: 	preset:       p5
+20:33:54.877: 	tuning:       hq
+20:33:54.877: 	multipass:    qres
+20:33:54.877: 	profile:      high
+20:33:54.877: 	width:        1920
+20:33:54.877: 	height:       1080
+20:33:54.877: 	b-frames:     2
+20:33:54.877: 	lookahead:    false (0 frames)
+20:33:55.353: ==== Streaming Start ===============================================
+22:33:54.113: Output 'adv_stream': stopping
+22:33:54.114: Output 'adv_stream': Total frames output: 430216 (431950 attempted)
+22:33:54.114: Output 'adv_stream': Total drawn frames: 430652 (431951 attempted)
+22:33:54.114: Output 'adv_stream': Number of lagged frames due to rendering lag/stalls: 1299 (0.3%)
+22:33:54.114: Output 'adv_stream': Number of dropped frames due to insufficient bandwidth/connection stalls: 1734 (0.4%)
+22:33:54.152: ==== Streaming Stop ================================================

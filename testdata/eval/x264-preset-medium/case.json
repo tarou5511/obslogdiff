@@ -1,0 +1,10 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "encoder.preset"
+    ],
+    "subject": ""
+  },
+  "why": "x264のプリセットをveryfastからmediumに変えるとCPUの負荷が大きく増え、1080p60の圧縮が間に合わなくなる。"
+}

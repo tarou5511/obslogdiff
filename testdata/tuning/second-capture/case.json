@@ -1,0 +1,9 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "source.added"
+    ],
+    "subject": "デスクトップ"
+  }
+}
