@@ -184,7 +184,7 @@ func TestR1_5_Q2_HeavyLogs(t *testing.T) {
 		{"多い素材と、多いシーンの削除", log(version, scene(many[:9000]...), repeat("User added scene 'q'\nUser Removed scene 'q'", 9000), stream), true},
 		{"多い素材と、多い終了", log(version, scene(many[:5000]...), repeat("x\n"+stream, 5000)), false},
 		{"多い素材と、多い表示の切り替え", log(version, scene(many[:9000]...), repeat("User set sceneitem 's1' (1) on scene 'S' to disabled", 9000), stream), true},
-		{"1行に詰めた終了", log(version, strings.Repeat("Output 'simple_stream': stopping", 400_000), stream), false},
+		{"1行に詰めた終了", log(version, stream, strings.Repeat("Output 'simple_stream': stopping", 400_000)+"x"), false},
 		{"多いユーザー名", log(version, scene(many[:5000]...), strings.Join(names, "\n"), stream), false},
 		{"再接続のたびに設定が出る", log(version, repeat("[x264 encoder: 'simple_video_stream'] settings:\n\ta: 1\n\tb: 1\n\tc: 1\n\td: 1\n"+stream, 5000)), false},
 		{"ふつうに大きい構成", log(version, scene(many[:1000]...), repeat("User set sceneitem 's1' (1) on scene 'S' to disabled", 1000), repeat("x\n"+stream, 100)), false},
