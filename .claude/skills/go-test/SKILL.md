@@ -26,6 +26,7 @@ description: このリポジトリのGoのテスト、見本ログ、ファズ�
 | テスト | `TestR3_3_WorsenedThreshold` |
 | ファズテスト | `FuzzQ2_Parse` |
 | ベンチマーク | `BenchmarkQ1_Compare10MB` |
+| 複数の要件 | `TestR3_5_R3_7_States` |
 
 要件に直接つながらない補助関数のテストには、番号を付けない。
 

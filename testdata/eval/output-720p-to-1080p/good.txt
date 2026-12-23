@@ -1,0 +1,90 @@
+20:00:14.306: CPU Name: Sample Mobile CPU 4-Core
+20:00:14.306: CPU Speed: 2400MHz
+20:00:14.306: Physical Cores: 4, Logical Cores: 8
+20:00:14.306: Physical Memory: 16304MB Total, 10564MB Free
+20:00:14.306: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4317; 64-bit)
+20:00:14.307: Running as administrator: false
+20:00:14.345: Current Date/Time: 2026-11-03, 20:00:14
+20:00:14.345: Browser Hardware Acceleration: true
+20:00:14.350: Portable mode: false
+20:00:14.358: OBS 30.1.2 (64-bit, windows)
+20:00:14.385: ---------------------------------
+20:00:14.386: ---------------------------------
+20:00:14.425: audio settings reset:
+20:00:14.425: 	samples per sec: 44100
+20:00:14.425: 	speakers:        2
+20:00:14.427: ---------------------------------
+20:00:14.454: Initializing D3D11...
+20:00:14.489: Available Video Adapters: 
+20:00:14.522: 	Adapter 0: Example GPU N50
+20:00:14.522: 	  Dedicated VRAM: 4294967296 (4.0 GiB)
+20:00:14.523: 	  Driver Version: 31.0.15.5222
+20:00:14.583: Loading up D3D11 on adapter Example GPU N50 (0)
+20:00:14.673: D3D11 loaded successfully, feature level used: b000
+20:00:14.923: ---------------------------------
+20:00:14.923: video settings reset:
+20:00:14.923: 	base resolution:   1920x1080
+20:00:14.923: 	output resolution: 1280x720
+20:00:14.923: 	downscale filter:  Bicubic
+20:00:14.923: 	fps:               60/1
+20:00:14.923: 	format:            NV12
+20:00:14.923: 	YUV mode:          Rec. 709/Partial
+20:00:14.926: NV12 texture support enabled
+20:00:14.931: Audio monitoring device:
+20:00:14.931: 	name: Default
+20:00:14.931: 	id: default
+20:00:14.932: ---------------------------------
+20:00:15.832: ---------------------------------
+20:00:15.832:   Loaded Modules:
+20:00:15.832:     win-wasapi.dll
+20:00:15.832:     win-dshow.dll
+20:00:15.832:     win-capture.dll
+20:00:15.832:     vlc-video.dll
+20:00:15.832:     text-freetype2.dll
+20:00:15.832:     rtmp-services.dll
+20:00:15.832:     obs-x264.dll
+20:00:15.832:     obs-websocket.dll
+20:00:15.832:     obs-webrtc.dll
+20:00:15.832:     obs-vst.dll
+20:00:15.832:     obs-transitions.dll
+20:00:15.832:     obs-text.dll
+20:00:15.832:     obs-qsv11.dll
+20:00:15.832:     obs-outputs.dll
+20:00:15.832:     obs-filters.dll
+20:00:15.832:     obs-ffmpeg.dll
+20:00:15.832:     obs-browser.dll
+20:00:15.832:     image-source.dll
+20:00:15.832:     frontend-tools.dll
+20:00:15.832:     decklink.dll
+20:00:15.832:     coreaudio-encoder.dll
+20:00:15.832: ---------------------------------
+20:00:15.892: ==== Startup complete ===============================================
+20:00:15.896: All scene data cleared
+20:00:15.896: ------------------------------------------------
+20:00:15.916: [Loaded global audio device]: 'デスクトップ音声'
+20:00:15.936: [Loaded global audio device]: 'マイク'
+20:00:16.086: Switched to scene 'メイン'
+20:00:16.087: ------------------------------------------------
+20:00:16.087: Loaded scenes:
+20:00:16.087: - scene 'メイン':
+20:00:16.087:     - source: '画面全体' (monitor_capture)
+20:00:16.087:     - source: 'カメラ' (dshow_input)
+20:00:16.087:     - source: '枠' (image_source)
+20:00:16.087: ------------------------------------------------
+20:02:44.983: [x264 encoder: 'simple_video_stream'] preset: veryfast
+20:02:45.018: [x264 encoder: 'simple_video_stream'] settings:
+20:02:45.018: 	rate_control: CBR
+20:02:45.018: 	bitrate:      4500
+20:02:45.018: 	buffer size:  4500
+20:02:45.018: 	crf:          0
+20:02:45.018: 	fps_num:      60
+20:02:45.018: 	fps_den:      1
+20:02:45.018: 	width:        1280
+20:02:45.018: 	height:       720
+20:02:45.018: 	keyint:       250
+20:02:45.203: ==== Streaming Start ===============================================
+21:30:14.455: Output 'simple_stream': stopping
+21:30:14.456: Output 'simple_stream': Total frames output: 314961
+21:30:14.456: Output 'simple_stream': Total drawn frames: 314963
+21:30:14.473: Video stopped, number of skipped frames due to encoding lag: 1269/314967 (0.4%)
+21:30:14.490: ==== Streaming Stop ================================================

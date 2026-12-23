@@ -13,7 +13,7 @@
 20:00:00.123: OBS 33.0.3 (64-bit, windows)
 ```
 
-同じ行が続くと省略され、`Last log entry repeated for N more lines` と出る。
+**似た行が続くと省略される。** 同じ書式の出力が続き、先頭の行と文字コードの合計の差が765未満だと、32行目からは書かれない。**内容が違う行も消える。** 連続が終わった所に `Last log entry repeated for N more lines` と出る。素材やプラグインが多いと、一覧の一部が欠けることがある。
 
 ## 環境
 
@@ -83,19 +83,26 @@ Loaded scenes:
 ```
 
 - 括弧の中は種類。`_v2` のような版が付くことがある
-- ` (disabled)` は30.0.0にはなく、33.0.3にある
+- ` (disabled)` は33.0.0から出る(30.0.0〜32.2.2にはないことを確認)。それより前の版では、印がなくても表示中とは限らない。フィルターの行にも付く
 - シーン自体に付いたフィルターは、素材と同じ深さに出る
 - 名前には `'` や括弧が入りうる
 
 全体で使う音声は `[Loaded global audio device]: '名前'` に出る。
 
-起動中の操作は次の形で出る。
+起動中の操作は次の形で出る。`User set …` は33.0.3で確認した(30.0.0〜32.2.2にはない)。
 
 ```text
 User added source 'カメラ' (dshow_input) to scene 'メイン'
 User Removed source 'カメラ' (dshow_input) from scene 'メイン'
 User added filter 'ぼかし' (nv_blur_filter) to source 'カメラ'
 User removed filter 'ぼかし' (nv_blur_filter) from source 'カメラ'
+User duplicated filter 'ぼかし' (nv_blur_filter) from 'ぼかし' to source 'カメラ2'
+User renamed filter 'ぼかし' on source 'カメラ' to '背景ぼかし'
+Source 'カメラ' renamed to '手元カメラ'
+User added scene '休憩'
+User Removed scene '休憩'
+User set sceneitem 'カメラ' (3) on scene 'メイン' to enabled
+User set filter 'ぼかし' on source 'カメラ' to disabled
 ```
 
 ## エンコーダー
@@ -134,7 +141,9 @@ User removed filter 'ぼかし' (nv_blur_filter) from source 'カメラ'
 - 画質の項目名は種類で違う: `crf`、`cqp`、`cq`、`qp`、`ICQ Quality`。どれも小さいほど高画質で重い
 - ビットレートも `bitrate` と `target_bitrate` がある
 - `preset` は、x264では別の行。Intelでは `target_usage` という名前になる
-- x264の `crf` は、CBRでは0になる
+- x264の `crf` は、CBRとABRでは0になる。`bitrate` と `buffer size` は、CRFでは0になる
+- NVENCの `cqp` は、30.0.0では方式に関係なく出る。33.0.3ではCQPのときだけ出る
+- `bitrate` も、使わない方式では0になるか、行が出ない
 
 ## 配信・録画の開始と終了
 
@@ -166,6 +175,14 @@ Video stopped, number of skipped frames due to encoding lag: 1200/216000 (0.6%)
 - エンコードの遅れは、すべてのエンコーダーが止まったときに1回出る。どの出力の値かは書かれない
 - 出力の名前: 配信は `simple_stream`、`adv_stream`、`rtmp multitrack video`。録画は `simple_file_output`、`adv_file_output` など。仮想カメラとリプレイバッファも同じ形で出る
 - 回線による欠落に意味があるのは、配信の出力だけ
+
+### 再接続
+
+回線が切れて再接続するたびに、`stopping` と `Total …` の行が出て、次の行が続く。`==== Streaming Start` は再び出ない。つまり、`stopping` だけでは配信が終わったと言えない。
+
+```text
+Output 'simple_stream': Reconnecting in 2.00 seconds..
+```
 
 ## 保存先
 

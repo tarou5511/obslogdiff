@@ -20,7 +20,8 @@ var (
 	reqDef   = regexp.MustCompile(`^(?:- (R\d+\.\d+)|\| (Q\d+) \|)(.*)`)
 	idRef    = regexp.MustCompile(`\b(R\d+(?:\.\d+)?|Q\d+)\b`)
 	taskRow  = regexp.MustCompile(`^\| \[([ xX])\] \|`)
-	testFunc = regexp.MustCompile(`(?m)^func ((?:Test|Benchmark|Fuzz)(?:R(\d+)_(\d+)|(Q\d+))(?:_\w*)?)\(`)
+	testFunc = regexp.MustCompile(`(?m)^func ((?:Test|Benchmark|Fuzz)((?:R\d+_\d+_?|Q\d+_?)+)\w*)\(`)
+	testID   = regexp.MustCompile(`(R\d+)_(\d+)|(Q\d+)`)
 	status   = regexp.MustCompile(`(?m)^- 状態: (.+)$`)
 )
 
@@ -131,6 +132,7 @@ func check(dir string, tests map[string][]string) (*report, error) {
 	inDesign := refs(design)
 	inTasks := map[string]bool{}
 	done := map[string]string{} // 要件 → 完了した作業
+	open := map[string]bool{}   // 終わっていない作業が残る要件
 	rows, doneRows := 0, 0
 	for line := range strings.Lines(tasks) {
 		m := taskRow.FindStringSubmatch(line)
@@ -151,6 +153,8 @@ func check(dir string, tests map[string][]string) (*report, error) {
 			inTasks[id] = true
 			if isDone {
 				done[id] = strings.TrimSpace(cols[2])
+			} else {
+				open[id] = true
 			}
 		}
 	}
@@ -182,7 +186,7 @@ func check(dir string, tests map[string][]string) (*report, error) {
 		}
 		if len(tests[id]) > 0 {
 			tested++
-		} else if t := done[id]; t != "" {
+		} else if t := done[id]; t != "" && !open[id] {
 			if strings.HasPrefix(id, "Q") {
 				// 品質要件には、実機や手動で確かめるものがある。
 				r.note("確認: %s は %s で完了ですが、テストがありません。別の方法で確かめましたか", id, t)
@@ -231,11 +235,13 @@ func findTests(root string) (map[string][]string, error) {
 			return err
 		}
 		for _, m := range testFunc.FindAllStringSubmatch(string(b), -1) {
-			id := m[4]
-			if id == "" {
-				id = "R" + m[2] + "." + m[3]
+			for _, n := range testID.FindAllStringSubmatch(m[2], -1) {
+				id := n[3]
+				if id == "" {
+					id = n[1] + "." + n[2]
+				}
+				tests[id] = append(tests[id], m[1])
 			}
-			tests[id] = append(tests[id], m[1])
 		}
 		return nil
 	})

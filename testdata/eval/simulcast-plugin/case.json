@@ -1,0 +1,10 @@
+{
+  "symptom": "network_drop",
+  "cause": {
+    "kinds": [
+      "plugin.added"
+    ],
+    "subject": "obs-multi-rtmp.dll"
+  },
+  "why": "複数の配信先へ同時に送るプラグインが入り、同じ回線の上りを複数の配信で分け合うようになった。"
+}

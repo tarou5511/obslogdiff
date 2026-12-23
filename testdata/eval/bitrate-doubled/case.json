@@ -1,0 +1,10 @@
+{
+  "symptom": "network_drop",
+  "cause": {
+    "kinds": [
+      "encoder.bitrate"
+    ],
+    "subject": ""
+  },
+  "why": "配信のビットレートを6000から12000に上げたため、必要な送信量が回線の上りの速さを超えた。"
+}

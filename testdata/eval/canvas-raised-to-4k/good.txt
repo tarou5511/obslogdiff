@@ -1,0 +1,93 @@
+20:00:19.691: CPU Name: Example CPU 6-Core Processor
+20:00:19.691: CPU Speed: 3700MHz
+20:00:19.691: Physical Cores: 6, Logical Cores: 12
+20:00:19.691: Physical Memory: 16304MB Total, 11034MB Free
+20:00:19.691: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4317; 64-bit)
+20:00:19.692: Running as administrator: false
+20:00:19.716: Current Date/Time: 2026-11-13, 20:00:19
+20:00:19.716: Browser Hardware Acceleration: true
+20:00:19.751: Portable mode: false
+20:00:19.762: OBS 30.0.0 (64-bit, windows)
+20:00:19.798: ---------------------------------
+20:00:19.799: ---------------------------------
+20:00:19.838: audio settings reset:
+20:00:19.838: 	samples per sec: 48000
+20:00:19.838: 	speakers:        2
+20:00:19.840: ---------------------------------
+20:00:19.875: Initializing D3D11...
+20:00:19.909: Available Video Adapters: 
+20:00:19.929: 	Adapter 0: Example GPU A50
+20:00:19.929: 	  Dedicated VRAM: 4294967296 (4.0 GiB)
+20:00:19.930: 	  Driver Version: 31.0.21029.1006
+20:00:19.990: Loading up D3D11 on adapter Example GPU A50 (0)
+20:00:20.080: D3D11 loaded successfully, feature level used: b000
+20:00:20.330: ---------------------------------
+20:00:20.330: video settings reset:
+20:00:20.330: 	base resolution:   1920x1080
+20:00:20.330: 	output resolution: 1920x1080
+20:00:20.330: 	downscale filter:  Bicubic
+20:00:20.330: 	fps:               60/1
+20:00:20.330: 	format:            NV12
+20:00:20.330: 	YUV mode:          Rec. 709/Partial
+20:00:20.333: NV12 texture support enabled
+20:00:20.338: Audio monitoring device:
+20:00:20.338: 	name: Default
+20:00:20.338: 	id: default
+20:00:20.339: ---------------------------------
+20:00:21.239: ---------------------------------
+20:00:21.239:   Loaded Modules:
+20:00:21.239:     win-wasapi.dll
+20:00:21.239:     win-dshow.dll
+20:00:21.239:     win-capture.dll
+20:00:21.239:     vlc-video.dll
+20:00:21.239:     text-freetype2.dll
+20:00:21.239:     rtmp-services.dll
+20:00:21.239:     obs-x264.dll
+20:00:21.239:     obs-websocket.dll
+20:00:21.239:     obs-webrtc.dll
+20:00:21.239:     obs-vst.dll
+20:00:21.239:     obs-transitions.dll
+20:00:21.239:     obs-text.dll
+20:00:21.239:     obs-qsv11.dll
+20:00:21.239:     obs-outputs.dll
+20:00:21.239:     obs-filters.dll
+20:00:21.239:     obs-ffmpeg.dll
+20:00:21.239:     obs-browser.dll
+20:00:21.239:     image-source.dll
+20:00:21.239:     frontend-tools.dll
+20:00:21.239:     decklink.dll
+20:00:21.239:     coreaudio-encoder.dll
+20:00:21.239: ---------------------------------
+20:00:21.299: ==== Startup complete ===============================================
+20:00:21.303: All scene data cleared
+20:00:21.303: ------------------------------------------------
+20:00:21.323: [Loaded global audio device]: 'デスクトップ音声'
+20:00:21.343: [Loaded global audio device]: 'マイク'
+20:00:21.493: Switched to scene 'メイン'
+20:00:21.494: ------------------------------------------------
+20:00:21.494: Loaded scenes:
+20:00:21.494: - scene 'メイン':
+20:00:21.494:     - source: '画面全体' (monitor_capture)
+20:00:21.494:     - source: 'カメラ' (dshow_input)
+20:00:21.494:     - source: 'コメント' (browser_source)
+20:00:21.494: - scene '待機画面':
+20:00:21.494:     - source: '待機画像' (image_source)
+20:00:21.494:     - source: '配信タイトル' (text_gdiplus_v3)
+20:00:21.494: ------------------------------------------------
+20:03:40.292: [texture-amf-h264: 'simple_video_stream'] settings:
+20:03:40.292: 	rate_control: CBR
+20:03:40.292: 	bitrate:      6000
+20:03:40.292: 	keyint:       250
+20:03:40.292: 	preset:       balanced
+20:03:40.292: 	profile:      high
+20:03:40.292: 	b-frames:     0
+20:03:40.292: 	width:        1920
+20:03:40.292: 	height:       1080
+20:03:40.444: ==== Streaming Start ===============================================
+22:03:40.186: Output 'simple_stream': stopping
+22:03:40.187: Output 'simple_stream': Total frames output: 431120 (431989 attempted)
+22:03:40.187: Output 'simple_stream': Total drawn frames: 429830 (431993 attempted)
+22:03:40.187: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 2163 (0.5%)
+22:03:40.187: Output 'simple_stream': Number of dropped frames due to insufficient bandwidth/connection stalls: 869 (0.2%)
+22:03:40.199: Video stopped, number of skipped frames due to encoding lag: 441/431998 (0.1%)
+22:03:40.204: ==== Streaming Stop ================================================

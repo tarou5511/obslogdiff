@@ -1,0 +1,10 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "memory"
+    ],
+    "subject": ""
+  },
+  "why": "メモリが32GBから8GBに減り、本体のメモリを映像用に使う内蔵GPUでは空きと帯域が足りず描画が遅れる。"
+}

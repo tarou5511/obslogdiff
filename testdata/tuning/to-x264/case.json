@@ -1,0 +1,9 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "encoder.type"
+    ],
+    "subject": ""
+  }
+}

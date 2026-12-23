@@ -1,0 +1,92 @@
+21:05:28.832: CPU Name: Example CPU 8-Core Processor
+21:05:28.832: CPU Speed: 3600MHz
+21:05:28.832: Physical Cores: 8, Logical Cores: 16
+21:05:28.832: Physical Memory: 16304MB Total, 9933MB Free
+21:05:28.832: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4317; 64-bit)
+21:05:28.833: Running as administrator: false
+21:05:28.848: Current Date/Time: 2026-11-06, 21:05:28
+21:05:28.848: Browser Hardware Acceleration: true
+21:05:28.868: Portable mode: false
+21:05:28.881: OBS 30.0.2 (64-bit, windows)
+21:05:28.886: ---------------------------------
+21:05:28.887: ---------------------------------
+21:05:28.922: audio settings reset:
+21:05:28.922: 	samples per sec: 44100
+21:05:28.922: 	speakers:        2
+21:05:28.924: ---------------------------------
+21:05:28.931: Initializing D3D11...
+21:05:28.946: Available Video Adapters: 
+21:05:28.973: 	Adapter 0: Example GPU A70
+21:05:28.973: 	  Dedicated VRAM: 12868124672 (12.0 GiB)
+21:05:28.974: 	  Driver Version: 31.0.22017.1000
+21:05:29.034: Loading up D3D11 on adapter Example GPU A70 (0)
+21:05:29.124: D3D11 loaded successfully, feature level used: b000
+21:05:29.374: ---------------------------------
+21:05:29.374: video settings reset:
+21:05:29.374: 	base resolution:   2560x1440
+21:05:29.374: 	output resolution: 2560x1440
+21:05:29.374: 	downscale filter:  Bicubic
+21:05:29.374: 	fps:               60/1
+21:05:29.374: 	format:            NV12
+21:05:29.374: 	YUV mode:          Rec. 709/Partial
+21:05:29.377: NV12 texture support enabled
+21:05:29.382: Audio monitoring device:
+21:05:29.382: 	name: Default
+21:05:29.382: 	id: default
+21:05:29.383: ---------------------------------
+21:05:30.283: ---------------------------------
+21:05:30.283:   Loaded Modules:
+21:05:30.283:     win-wasapi.dll
+21:05:30.283:     win-dshow.dll
+21:05:30.283:     win-capture.dll
+21:05:30.283:     vlc-video.dll
+21:05:30.283:     text-freetype2.dll
+21:05:30.283:     rtmp-services.dll
+21:05:30.283:     obs-x264.dll
+21:05:30.283:     obs-websocket.dll
+21:05:30.283:     obs-webrtc.dll
+21:05:30.283:     obs-vst.dll
+21:05:30.283:     obs-transitions.dll
+21:05:30.283:     obs-text.dll
+21:05:30.283:     obs-qsv11.dll
+21:05:30.283:     obs-outputs.dll
+21:05:30.283:     obs-filters.dll
+21:05:30.283:     obs-ffmpeg.dll
+21:05:30.283:     obs-browser.dll
+21:05:30.283:     image-source.dll
+21:05:30.283:     frontend-tools.dll
+21:05:30.283:     decklink.dll
+21:05:30.283:     coreaudio-encoder.dll
+21:05:30.283: ---------------------------------
+21:05:30.343: ==== Startup complete ===============================================
+21:05:30.347: All scene data cleared
+21:05:30.347: ------------------------------------------------
+21:05:30.367: [Loaded global audio device]: 'デスクトップ音声'
+21:05:30.387: [Loaded global audio device]: 'マイク'
+21:05:30.537: Switched to scene '録画'
+21:05:30.538: ------------------------------------------------
+21:05:30.538: Loaded scenes:
+21:05:30.538: - scene '録画':
+21:05:30.538:     - source: 'ゲーム画面' (game_capture)
+21:05:30.538:         - filter: '色補正' (color_filter_v2)
+21:05:30.538:     - source: 'マイク入力' (wasapi_input_capture)
+21:05:30.538: - scene '予備':
+21:05:30.538:     - source: 'ウィンドウ' (window_capture)
+21:05:30.538: ------------------------------------------------
+21:06:59.086: [x264 encoder: 'advanced_video_recording'] preset: veryfast
+21:06:59.105: [x264 encoder: 'advanced_video_recording'] settings:
+21:06:59.105: 	rate_control: CRF
+21:06:59.105: 	bitrate:      0
+21:06:59.105: 	buffer size:  0
+21:06:59.105: 	crf:          23
+21:06:59.105: 	fps_num:      60
+21:06:59.105: 	fps_den:      1
+21:06:59.105: 	width:        2560
+21:06:59.105: 	height:       1440
+21:06:59.105: 	keyint:       250
+21:06:59.665: ==== Recording Start ===============================================
+22:17:08.924: Output 'adv_file_output': stopping
+22:17:08.925: Output 'adv_file_output': Total frames output: 252586
+22:17:08.925: Output 'adv_file_output': Total drawn frames: 252587
+22:17:08.939: Video stopped, number of skipped frames due to encoding lag: 2278/252590 (0.9%)
+22:17:08.949: ==== Recording Stop ================================================

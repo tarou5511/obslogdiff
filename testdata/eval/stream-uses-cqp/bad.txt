@@ -1,0 +1,97 @@
+19:53:13.186: CPU Name: Sample CPU 12-Core Processor
+19:53:13.186: CPU Speed: 3800MHz
+19:53:13.186: Physical Cores: 12, Logical Cores: 24
+19:53:13.186: Physical Memory: 16304MB Total, 11229MB Free
+19:53:13.186: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4602; 64-bit)
+19:53:13.187: Running as administrator: false
+19:53:13.192: Current Date/Time: 2026-12-18, 19:53:13
+19:53:13.192: Browser Hardware Acceleration: true
+19:53:13.232: Portable mode: false
+19:53:13.268: OBS 32.0.4 (64-bit, windows)
+19:53:13.271: ---------------------------------
+19:53:13.272: ---------------------------------
+19:53:13.312: audio settings reset:
+19:53:13.312: 	samples per sec: 48000
+19:53:13.312: 	speakers:        2
+19:53:13.314: ---------------------------------
+19:53:13.336: Initializing D3D11...
+19:53:13.367: Available Video Adapters: 
+19:53:13.375: 	Adapter 0: Example GPU A70
+19:53:13.375: 	  Dedicated VRAM: 12868124672 (12.0 GiB)
+19:53:13.376: 	  Driver Version: 32.0.12033.1030
+19:53:13.436: Loading up D3D11 on adapter Example GPU A70 (0)
+19:53:13.526: D3D11 loaded successfully, feature level used: b000
+19:53:13.776: ---------------------------------
+19:53:13.776: video settings reset:
+19:53:13.776: 	base resolution:   1920x1080
+19:53:13.776: 	output resolution: 1920x1080
+19:53:13.776: 	downscale filter:  Bicubic
+19:53:13.776: 	fps:               60/1
+19:53:13.776: 	format:            NV12
+19:53:13.776: 	YUV mode:          Rec. 709/Partial
+19:53:13.779: NV12 texture support enabled
+19:53:13.784: Audio monitoring device:
+19:53:13.784: 	name: Default
+19:53:13.784: 	id: default
+19:53:13.785: ---------------------------------
+19:53:14.685: ---------------------------------
+19:53:14.685:   Loaded Modules:
+19:53:14.685:     source-clone.dll
+19:53:14.685:     advanced-scene-switcher.dll
+19:53:14.685:     win-wasapi.dll
+19:53:14.685:     win-dshow.dll
+19:53:14.685:     win-capture.dll
+19:53:14.685:     vlc-video.dll
+19:53:14.685:     text-freetype2.dll
+19:53:14.685:     rtmp-services.dll
+19:53:14.685:     obs-x264.dll
+19:53:14.685:     obs-websocket.dll
+19:53:14.685:     obs-webrtc.dll
+19:53:14.685:     obs-vst.dll
+19:53:14.685:     obs-transitions.dll
+19:53:14.685:     obs-text.dll
+19:53:14.685:     obs-qsv11.dll
+19:53:14.685:     obs-outputs.dll
+19:53:14.685:     obs-filters.dll
+19:53:14.685:     obs-ffmpeg.dll
+19:53:14.685:     obs-browser.dll
+19:53:14.685:     image-source.dll
+19:53:14.685:     frontend-tools.dll
+19:53:14.685:     decklink.dll
+19:53:14.685:     coreaudio-encoder.dll
+19:53:14.685:     obs-nvenc.dll
+19:53:14.685:     nv-filters.dll
+19:53:14.685: ---------------------------------
+19:53:14.745: ==== Startup complete ===============================================
+19:53:14.749: All scene data cleared
+19:53:14.749: ------------------------------------------------
+19:53:14.769: [Loaded global audio device]: 'デスクトップ音声'
+19:53:14.789: [Loaded global audio device]: 'マイク'
+19:53:14.939: Switched to scene 'レース'
+19:53:14.940: ------------------------------------------------
+19:53:14.940: Loaded scenes:
+19:53:14.940: - scene 'レース':
+19:53:14.940:     - source: 'ゲーム画面' (game_capture)
+19:53:14.940:     - source: 'カメラ' (dshow_input)
+19:53:14.940:     - source: 'ラップ表示' (browser_source)
+19:53:14.940:     - source: '順位表' (browser_source)
+19:53:14.940: - scene '結果':
+19:53:14.940:     - source: 'リザルト' (window_capture)
+19:53:14.940: ------------------------------------------------
+19:56:33.834: [texture-amf-h264: 'advanced_video_stream'] settings:
+19:56:33.834: 	rate_control: CQP
+19:56:33.834: 	cqp:          18
+19:56:33.834: 	keyint:       250
+19:56:33.834: 	preset:       balanced
+19:56:33.834: 	profile:      high
+19:56:33.834: 	b-frames:     0
+19:56:33.834: 	width:        1920
+19:56:33.834: 	height:       1080
+19:56:34.063: ==== Streaming Start ===============================================
+21:56:33.871: Output 'adv_stream': stopping
+21:56:33.872: Output 'adv_stream': Total frames output: 397001 (431996 attempted)
+21:56:33.872: Output 'adv_stream': Total drawn frames: 430701 (432000 attempted)
+21:56:33.872: Output 'adv_stream': Number of lagged frames due to rendering lag/stalls: 1299 (0.3%)
+21:56:33.872: Output 'adv_stream': Number of dropped frames due to insufficient bandwidth/connection stalls: 34995 (8.1%)
+21:56:33.888: Video stopped, number of skipped frames due to encoding lag: 438/432004 (0.1%)
+21:56:33.913: ==== Streaming Stop ================================================

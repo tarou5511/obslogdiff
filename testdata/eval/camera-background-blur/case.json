@@ -1,0 +1,10 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "filter.added"
+    ],
+    "subject": "背景ぼかし"
+  },
+  "why": "カメラに足した背景ぼかしはAIの処理をGPUで毎コマ行うため、ゲームで埋まったGPUでは描画が間に合わない。"
+}

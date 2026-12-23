@@ -1,0 +1,9 @@
+{
+  "symptom": "render_lag",
+  "cause": {
+    "kinds": [
+      "filter.added"
+    ],
+    "subject": "背景ぼかし"
+  }
+}

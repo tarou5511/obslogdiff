@@ -1,0 +1,10 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "encoder.quality"
+    ],
+    "subject": ""
+  },
+  "why": "録画のCRFを23から10に下げると書き出すデータと計算の量が大きく増え、1440p60のx264が間に合わなくなる。"
+}

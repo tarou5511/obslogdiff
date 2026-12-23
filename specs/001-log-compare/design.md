@@ -1,7 +1,7 @@
 # 設計: OBSログの比較診断
 
 - 状態: 合意済み(2026-12-24。要件と同じく、利用者から判断を任された)
-- 対応する要件: `requirements.md` 0.2
+- 対応する要件: `requirements.md` 0.3
 
 ## 1. 全体の流れ
 
@@ -65,15 +65,19 @@ type Measure struct {                            // 1つのログの1つの症�
     State    State
     Rate     Permille // State が Measured のときだけ意味がある
     Where    string   // どの回の値か
+    Partial  bool     // 終わっていない回がある(R3.11)
     Evidence []Evidence
 }
 
 // compare
+type Verdict string                              // "worsened" | "not_worsened" | "incomparable"
+type Conclusion string                           // "worsened" | "not_worsened" | "undetermined"(R3.4, R3.10)
 type Difference struct {                         // R4
     Kind          string      // 例: "video.fps"
     Class         string      // 素材の分類、変化の向きなど。例: "up", "browser"
     Subject       string      // 素材やプラグインの名前
     Before, After string
+    Detail        string      // まとめた違いの説明(R4.4)
     Good, Bad     []obslog.Evidence
 }
 
@@ -93,19 +97,50 @@ type Finding struct {                            // R5, R6
 | Kind | Class |
 |---|---|
 | `obs.version` `os.version` `cpu` `gpu` `gpu.driver` | なし |
-| `memory` | `up` `down` |
-| `video.base_resolution` `video.output_resolution` `video.fps` | `up` `down` |
+| `memory` `video.base_resolution` `video.output_resolution` `video.fps` | `up` `down` `slight` |
 | `video.format` `video.downscale_filter` `video.color` `audio.sample_rate` `audio.speakers` | なし |
 | `plugin.added` `plugin.removed` | なし |
-| `source.added` `source.removed` `source.enabled` `source.disabled` `source.renamed` | `capture` `browser` `camera` `media` `audio` `other` |
+| `source.added` `source.removed` `source.enabled` `source.disabled` `source.renamed` | `capture` `browser` `camera` `media` `audio` `other`。非表示で追加されたものは `hidden` |
 | `filter.added` `filter.removed` `filter.enabled` `filter.disabled` `filter.renamed` | `video` `audio` |
 | `encoder.added` `encoder.removed` `encoder.type` `encoder.rate_control` `encoder.option` | なし |
-| `encoder.quality` `encoder.preset` `encoder.bitrate` `encoder.resolution` | `up` `down`。向きが分からなければなし |
+| `encoder.quality` `encoder.preset` `encoder.resolution` | `up` `down`。向きが分からなければなし |
+| `encoder.bitrate` | `up` `down` `slight` |
 
 - 向きは**負荷**で決める。`crf` や `cqp` は小さくなるほど重いので、下がったら `up`。
-- エンコーダーは役割(配信、録画)ごとに比べる。
-- GPUが変わったときは、ドライバーの違いを別には出さない。必ず変わるため。
-- 同じ素材が複数のシーンにあるときは1つにまとめる。1か所でも表示されていれば「有効」とする。
+- `slight`(わずかな変化)は、fpsと画素数で5%未満、メモリとビットレートで10%未満。
+- 同じ素材が複数のシーンにあるときは1つにまとめる。1か所でも表示されていれば「有効」とする。表示・非表示は、OBS 33以降のログどうしでだけ比べる(R2.7)。
+- フィルターは、付いている素材と組で比べる。素材の名前が変わったときは、新しい名前に合わせてから比べる。
+
+**エンコーダー**
+
+- 役割(配信、録画)ごとに比べる。同じ役割が2つあれば、後に記録されたものを使う。
+- 種類が違えば、比べるのはビットレートだけ。
+- 画質(`crf` `cqp` `cq` `qp` `icq quality`)は、種類と `rate_control` が同じで、CBR・ABR以外のときだけ比べる。ビットレートは、両方に0より大きい値があるときだけ比べる。
+- プリセットの重い順: x264は `placebo` … `ultrafast`、NVENCは `p7` … `p1`、AMDは `highQuality` `quality` `balanced` `speed`、Intelは `TU1` … `TU7`。ここにない名前は向きなし。
+- その他の設定は、両方のログにある項目だけを `encoder.option` にする。
+
+**まとめる違い(R4.4)**
+
+| 元の違い | まとめるもの |
+|---|---|
+| GPU | ドライバー |
+| 出力解像度・fps | 同じ値になっているエンコーダーの幅・高さ・fps |
+| ビットレート | `buffer size` `max_bitrate` |
+| エンコーダーの方式 | ビットレートと画質の有無 |
+| OBSの版 | OBSに付属するプラグインの増減。名前を `Detail` に書く |
+
+**素材の分類**(版の `_v2` などは除く)
+
+| 分類 | 種類 |
+|---|---|
+| `capture` | `game_capture` `window_capture` `monitor_capture` `display_capture` `screen_capture` `xshm_input` `xcomposite_input` `pipewire-*-capture-source` |
+| `browser` | `browser_source` |
+| `camera` | `dshow_input` `v4l2_input` `av_capture_input` `macos-avcapture` `macos-avcapture-fast` `pipewire-camera-source` `decklink-input` `aja_source` |
+| `media` | `ffmpeg_source` `vlc_source` `slideshow` |
+| `audio` | 名前に `wasapi` `pulse` `coreaudio` `alsa` `jack` `sndio` `oss` `audio` を含むもの |
+| `other` | 上にないもの |
+
+音声フィルターは `noise_suppress_filter` `noise_gate_filter` `compressor_filter` `limiter_filter` `expander_filter` `upward_compressor_filter` `gain_filter` `invert_polarity_filter` `basic_eq_filter` `vst_filter` `nvidia_audiofx_filter`。それ以外は `video`。
 
 ## 5. 読み取り
 
@@ -115,18 +150,35 @@ type Finding struct {                            // R5, R6
 - 上限より1バイト多く読み、超えたかを判定する(R1.3)。
 - 長すぎる行は、先頭の64KBだけを使い、残りは読み飛ばす。行番号はずらさない(Q2)。
 - 不正なUTF-8は置換文字に変える。
-- 設定は、出力が1つ終わるたびに控える。最後に控えたものを使う(R2.4)。
+- 設定は、配信か録画が1つ終わるたびに控える。最後に控えたものを使う(R2.4)。
+- 素材、フィルター、プラグインの一覧の中に省略の行があれば、「一部不明」の印を付ける。追加と判断するのは良いログの一覧が完全なとき、削除と判断するのは悪いログの一覧が完全なときだけ(R2.6)。
+- OBSのログと判断する行: 時刻に続く、OBSの版、`video settings reset:`、`audio settings reset:`、`Loaded Modules:`、`Loaded scenes:`、`Output '…': stopping`、`==== Streaming` など開始と終了の線(R1.4)。
 
 ### 症状の値の決め方
 
-| 状況 | 描画・エンコード | 回線 |
-|---|---|---|
-| 値の行がある | 最も悪い値 | 最も悪い値 |
-| 行はなく、出力が全部終わっている | 0.0% | 配信の出力があれば0.0%、なければ「記録なし」 |
-| 行はなく、始まったまま終わっていない出力がある | 「不明」 | 配信が終わっていなければ「不明」、配信がなければ「記録なし」 |
-| 出力が1つも始まっていない | 「記録なし」 | 「記録なし」 |
+数えるのは配信と録画だけ。描画とエンコードは両方、回線は配信だけを見る。
 
-仮想カメラとリプレイバッファも出力なので、描画とエンコードでは数える。
+- **始まり:** `==== … Start` の線。**終わり:** `==== … Stop` の線か、`Output '…': stopping`。ただし `Reconnecting in` が続けば、まだ終わっていない。
+- 1つの回の値は、症状の行があればその割合、なければ0.0%。根拠は、症状の行か `Total …` の行。
+- 回の長さは、`Total drawn frames` を、そのときのfpsで割って求める。エンコードは `N/M` の `M` を使う。1分に満たない回は、1分以上の回があれば使わない。
+
+| 状況 | 結果 |
+|---|---|
+| 配信・録画(回線なら配信)が1つも始まっていない | 「記録なし」 |
+| 終わった回がない、または割合を読めない | 「不明」 |
+| 終わった回があり、終わっていない回もある | 最も悪い値。「途中まで」の印を付ける |
+| すべて終わっている | 最も悪い値。同じ値なら先の回 |
+
+### 判定
+
+| 良いログ・悪いログ | 結果 |
+|---|---|
+| どちらかが「記録なし」か「不明」 | 比べられない |
+| 両方に値があり、悪化の条件を満たす | 悪化 |
+| 条件を満たさず、どちらかが「途中まで」 | 比べられない |
+| 条件を満たさず、両方とも完全 | 悪化していない |
+
+全体の結論は、1つでも悪化があれば「悪化あり」、なければ、比べられない症状があるときは「判断できない」、3つとも比べられたときは「悪化なし」。
 
 ## 6. 順位の付け方
 
@@ -144,6 +196,8 @@ type Finding struct {                            // R5, R6
 | エンコーダーの種類の変更 | 30 | 90 | 10 |
 | エンコーダーの品質設定・プリセット・解像度の上昇 | 20 | 85 | 0 |
 | エンコーダーの追加(配信と録画の同時使用など) | 30 | 70 | 10 |
+| エンコーダーのその他の設定(先読みなど) | 20 | 40 | 0 |
+| エンコーダーの方式の変更 | 5 | 35 | 40 |
 | ビットレートの上昇 | 0 | 20 | 90 |
 | GPUの変更 | 70 | 60 | 0 |
 | GPUのドライバーの変更 | 50 | 45 | 0 |
@@ -154,9 +208,10 @@ type Finding struct {                            // R5, R6
 | OSの版の変更 | 35 | 35 | 15 |
 
 - 高: 70以上、中: 40〜69、低: 39以下、表にないもの: 関係不明(R5.4)
-- 負荷が下がる変化(下降、削除、無効化)と名前の変更は、一律10点の「低」にする(R5.1)。
-- 複数の症状が悪化したときは、最も高い点を使う。
-- 同点のときは、種類、名前、前後の値の順で並べる(R5.2)。
+- 負荷が下がる変化(下降、削除、無効化)、わずかな変化、非表示での追加は、一律10点の「低」にする(R5.1)。
+- 名前の変更か入れ替えは、入れ替えの場合があるため30点の「低」にする。
+- 複数の症状が悪化したときは、最も高い点を使う。同じ点なら、描画、エンコード、回線の順で先のものを理由に使う。
+- 同点のときは、上の「違いの種類」の表の順、名前の文字の順で並べる(R5.2)。
 - 「関係不明」は点数のあるものの後に並べる。
 
 **この点数は仮説。** カメラ、動画、ドライバー、CPU、メモリ、OSの行は0.2で足した。T7で見直し、変更した理由を `docs/evaluation.md` に記録する。

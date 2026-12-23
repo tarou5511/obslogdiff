@@ -1,0 +1,103 @@
+20:13:03.682: CPU Name: Example CPU 6-Core Processor
+20:13:03.682: CPU Speed: 3700MHz
+20:13:03.682: Physical Cores: 6, Logical Cores: 12
+20:13:03.682: Physical Memory: 16304MB Total, 11159MB Free
+20:13:03.682: Windows Version: 10.0 Build 22631 (release: 23H2; revision: 4317; 64-bit)
+20:13:03.683: Running as administrator: false
+20:13:03.700: Current Date/Time: 2026-12-10, 20:13:03
+20:13:03.700: Browser Hardware Acceleration: true
+20:13:03.731: Portable mode: false
+20:13:03.757: OBS 33.0.3 (64-bit, windows)
+20:13:03.772: ---------------------------------
+20:13:03.773: ---------------------------------
+20:13:03.793: audio settings reset:
+20:13:03.793: 	samples per sec: 48000
+20:13:03.793: 	speakers:        2
+20:13:03.795: ---------------------------------
+20:13:03.834: Initializing D3D11...
+20:13:03.857: Available Video Adapters: 
+20:13:03.859: 	Adapter 0: Example GPU N50
+20:13:03.859: 	  Dedicated VRAM: 4294967296 (4.0 GiB)
+20:13:03.860: 	  Driver Version: 31.0.15.5244
+20:13:03.920: Loading up D3D11 on adapter Example GPU N50 (0)
+20:13:04.010: D3D11 loaded successfully, feature level used: b000
+20:13:04.260: ---------------------------------
+20:13:04.260: video settings reset:
+20:13:04.260: 	base resolution:   1920x1080
+20:13:04.260: 	output resolution: 1920x1080
+20:13:04.260: 	downscale filter:  Bicubic
+20:13:04.260: 	fps:               60/1
+20:13:04.260: 	format:            NV12
+20:13:04.260: 	YUV mode:          Rec. 709/Partial
+20:13:04.263: NV12 texture support enabled
+20:13:04.268: Audio monitoring device:
+20:13:04.268: 	name: Default
+20:13:04.268: 	id: default
+20:13:04.269: ---------------------------------
+20:13:05.169: ---------------------------------
+20:13:05.169:   Loaded Modules:
+20:13:05.169:     obs-text-pthread.dll
+20:13:05.169:     win-wasapi.dll
+20:13:05.169:     win-dshow.dll
+20:13:05.169:     win-capture.dll
+20:13:05.169:     vlc-video.dll
+20:13:05.169:     text-freetype2.dll
+20:13:05.169:     rtmp-services.dll
+20:13:05.169:     obs-x264.dll
+20:13:05.169:     obs-websocket.dll
+20:13:05.169:     obs-webrtc.dll
+20:13:05.169:     obs-vst.dll
+20:13:05.169:     obs-transitions.dll
+20:13:05.169:     obs-text.dll
+20:13:05.169:     obs-qsv11.dll
+20:13:05.169:     obs-outputs.dll
+20:13:05.169:     obs-filters.dll
+20:13:05.169:     obs-ffmpeg.dll
+20:13:05.169:     obs-browser.dll
+20:13:05.169:     image-source.dll
+20:13:05.169:     frontend-tools.dll
+20:13:05.169:     decklink.dll
+20:13:05.169:     coreaudio-encoder.dll
+20:13:05.169:     obs-nvenc.dll
+20:13:05.169:     nv-filters.dll
+20:13:05.169: ---------------------------------
+20:13:05.229: ==== Startup complete ===============================================
+20:13:05.233: All scene data cleared
+20:13:05.233: ------------------------------------------------
+20:13:05.253: [Loaded global audio device]: 'デスクトップ音声'
+20:13:05.273: [Loaded global audio device]: 'マイク'
+20:13:05.423: Switched to scene 'Player's 画面'
+20:13:05.424: ------------------------------------------------
+20:13:05.424: Loaded scenes:
+20:13:05.424: - scene 'Player's 画面':
+20:13:05.424:     - source: 'ゲーム画面' (game_capture)
+20:13:05.424:     - source: 'カメラ' (dshow_input)
+20:13:05.424:     - source: 'ロゴ' (image_source)
+20:13:05.424: - scene '待機画面':
+20:13:05.424:     - source: '待機画像' (image_source)
+20:13:05.424: ------------------------------------------------
+20:16:24.167: [obs-nvenc: 'simple_video_stream'] settings:
+20:16:24.167: 	codec:        H.264
+20:16:24.167: 	rate_control: CBR
+20:16:24.167: 	bitrate:      5500
+20:16:24.167: 	keyint:       120
+20:16:24.167: 	preset:       p4
+20:16:24.167: 	tuning:       hq
+20:16:24.167: 	multipass:    qres
+20:16:24.167: 	profile:      high
+20:16:24.167: 	width:        1920
+20:16:24.167: 	height:       1080
+20:16:24.167: 	b-frames:     2
+20:16:24.167: 	lookahead:    false (0 frames)
+20:16:24.687: ==== Streaming Start ===============================================
+20:18:34.247: User added source '4K背景ループ' (ffmpeg_source) to scene 'Player's 画面'
+20:20:04.391: User added source '次回予告' (text_gdiplus_v3) to scene 'Player's 画面'
+20:43:04.445: User Removed source 'ロゴ' (image_source) from scene 'Player's 画面'
+20:43:19.550: User added source '新ロゴ' (image_source) to scene 'Player's 画面'
+22:16:23.813: Output 'simple_stream': stopping
+22:16:23.814: Output 'simple_stream': Total frames output: 431539 (431975 attempted)
+22:16:23.814: Output 'simple_stream': Total drawn frames: 409513 (431976 attempted)
+22:16:23.814: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 22463 (5.2%)
+22:16:23.814: Output 'simple_stream': Number of dropped frames due to insufficient bandwidth/connection stalls: 436 (0.1%)
+22:16:23.818: Video stopped, number of skipped frames due to encoding lag: 870/431981 (0.2%)
+22:16:23.829: ==== Streaming Stop ================================================

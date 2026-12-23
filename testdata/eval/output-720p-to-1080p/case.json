@@ -1,0 +1,11 @@
+{
+  "symptom": "encode_lag",
+  "cause": {
+    "kinds": [
+      "video.output_resolution",
+      "encoder.resolution"
+    ],
+    "subject": ""
+  },
+  "why": "出力の解像度を720pから1080pに上げると圧縮する画素が2.25倍になり、4コアのCPUではx264が追いつかない。"
+}

@@ -1,0 +1,9 @@
+{
+  "symptom": "network_drop",
+  "cause": {
+    "kinds": [
+      "encoder.bitrate"
+    ],
+    "subject": ""
+  }
+}
