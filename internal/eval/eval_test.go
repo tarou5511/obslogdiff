@@ -13,12 +13,13 @@ func TestQ3_Outcomes(t *testing.T) {
 		stop  = "20:00:00.000: Output 'simple_stream': stopping\n20:00:00.000: Output 'simple_stream': Total drawn frames: 216000\n"
 		lag   = "20:00:00.000: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 5 (5.0%)\n"
 		scene = "20:00:00.000: Loaded scenes:\n20:00:00.000: - scene 'S':\n"
+		end   = "20:00:00.000: ==== Streaming Stop ====\n"
 		line  = "20:00:00.000: ----------------\n"
 		video = "20:00:00.000: video settings reset:\n20:00:00.000: \tbase resolution:   1x1\n20:00:00.000: \toutput resolution: 1x1\n20:00:00.000: \tfps:               "
 	)
 	item := func(n, id string) string { return "20:00:00.000:     - source: '" + n + "' (" + id + ")\n" }
-	good := video + "30/1\n" + scene + line + stop
-	bad := video + "60/1\n" + scene + item("a", "browser_source") + item("b", "browser_source") + item("c", "text_x") + line + stop + lag
+	good := video + "30/1\n" + scene + line + stop + end
+	bad := video + "60/1\n" + scene + item("a", "browser_source") + item("b", "browser_source") + item("c", "text_x") + line + stop + lag + end
 	file := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 	for _, tt := range []struct {
 		name, answer string

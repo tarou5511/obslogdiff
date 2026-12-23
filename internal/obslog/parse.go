@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -80,6 +81,8 @@ func cutTime(b []byte) ([]byte, bool) {
 
 func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 
+const maxDepth = 16 // 素材の入れ子の深さ。省略の後にだけ使う
+
 type block int
 
 const (
@@ -123,6 +126,7 @@ type adapter struct {
 // sceneItem は、シーンかグループに置かれた素材。
 type sceneItem struct {
 	container string
+	number    int // OBSが付けた番号。操作の行で初めて分かる。0は不明
 	Source
 }
 
@@ -142,7 +146,7 @@ type parser struct {
 	encoder  *Encoder
 
 	scenes  map[string]bool
-	parents []string // 深さごとの素材の名前。0はシーン
+	parents []string // 深さごとの素材の名前。0はシーン。省略で分からなければ空
 	items   []sceneItem
 	filters map[filterKey]Filter
 
@@ -154,6 +158,9 @@ type parser struct {
 	seen      map[role]bool     // 記録がある役割
 	count     map[role]int      // 終わった回の数
 	changed   bool              // 前に控えてから、出力以外の行があったか
+	idle      bool              // 配信・録画がすべて終わっているか
+	encoded   int               // 前の「Video stopped」までに終わった回の数
+	tail      *session          // 最後の行が終わりの行なら、その回
 }
 
 // session は、配信か録画の1回分。再接続でも区切られる。
@@ -161,10 +168,13 @@ type session struct {
 	role      role
 	name      string
 	where     string
+	start     Evidence
 	total     *Evidence // 「Total …」の行。症状の行がないときの根拠(R3.7)
-	frames    int
+	frames    int       // 描こうとした数。-1は不明
 	fps       float64
 	lag, drop *sample
+	// 続きが切れているか、症状の行があるはずなのにないもの(R3.8)
+	cut, lagMissing, dropMissing bool
 }
 
 // sample は、1つの回の1つの症状の値。
@@ -204,6 +214,7 @@ func (p *parser) line(msg string, ev Evidence) {
 		return
 	}
 	p.changed = p.changed || msg[0] != 'O'
+	p.tail = nil
 	if p.continueBlock(msg, ev) {
 		return
 	}
@@ -254,6 +265,12 @@ func (p *parser) line(msg string, ev Evidence) {
 		p.loading(msg, ev)
 	case 'V':
 		if strings.HasPrefix(msg, "Video stopped, number of skipped frames due to encoding lag: ") {
+			// リプレイバッファや仮想カメラだけの値は数えない(R3.2)。
+			active := len(p.sessions) > p.encoded || len(p.open) > 0
+			p.encoded = len(p.sessions)
+			if !active {
+				return
+			}
 			rate, ok := percent(msg)
 			p.encodings = append(p.encodings, sample{rate, ok, isShort(totalFrames(msg), p.fps()), clock(ev) + "に終わった配信・録画", ev})
 		}
@@ -295,10 +312,17 @@ func (p *parser) continueBlock(msg string, ev Evidence) bool {
 			p.plugins[name] = Plugin{name, ev}
 			return true
 		}
+		if msg[0] != '-' {
+			return false // 別の処理の行が割り込んだ
+		}
 		p.cfg.Plugins.Known = true
 	case sceneBlock:
 		if omitted {
 			p.cfg.Sources.Partial, p.cfg.Filters.Partial = true, true
+			// 省略された素材の名前は分からない。直前の素材にフィルターを付けない(R2.6)。
+			if len(p.parents) > 0 {
+				p.parents = append(p.parents[:1], make([]string, maxDepth)...)
+			}
 			return true
 		}
 		if !strings.HasPrefix(msg, "-----") {
@@ -393,6 +417,10 @@ func (p *parser) encoderLine(msg string, ev Evidence) {
 		return
 	}
 	typ, name, key, val := m[1], m[2], strings.TrimSuffix(strings.TrimSpace(m[3]), ":"), m[4]
+	if p.idle { // 前の回だけで使った設定を、同時に使っていると扱わない(R2.4)
+		p.idle = false
+		clear(p.encoders)
+	}
 	e := p.encoders[name]
 	// 前回の配信で使った設定が残らないように、新しい設定が始まったら作り直す。
 	if _, finished := p.finishedEncoder(e); e == nil || e.Type != typ || finished {
@@ -432,13 +460,16 @@ func (p *parser) separator(msg string, ev Evidence) {
 		r = recordRole
 	case strings.HasPrefix(title, "Replay Buffer S"), strings.HasPrefix(title, "Virtual Camera S"):
 		p.recognized = true
+		if strings.Contains(title, " Start ") && len(p.open) == 0 {
+			p.encoded = len(p.sessions) // ここからの「Video stopped」は、配信・録画のものではない
+		}
 		return // 症状では数えない(R3.2)
 	default:
 		return
 	}
 	p.recognized, p.seen[r] = true, true
 	if strings.Contains(title, " Start ") {
-		p.open[r] = ev
+		p.open[r], p.idle = ev, false
 	} else if strings.Contains(title, " Stop ") {
 		delete(p.open, r)
 	}
@@ -460,34 +491,43 @@ func (p *parser) output(rest string, ev Evidence) {
 	switch {
 	case stopping:
 		delete(p.open, r)
-		p.begin(r, name, ev)
+		p.idle = len(p.open) == 0
+		p.tail = p.begin(r, name, ev)
 		if p.changed { // 終了の行だけが大量に続くログで、同じ写しを作り続けない
 			p.saved, p.changed = p.snapshot(), false
 		}
 	case strings.HasPrefix(what, "Reconnecting in "):
 		// 再接続のたびに stopping が出るので、まだ終わっていない(R3.11)。
-		p.seen[r], p.open[r] = true, ev
+		p.seen[r], p.open[r], p.idle = true, ev, false
 	case strings.HasPrefix(what, "Total frames output: "):
 		s := p.find(r, name, ev)
 		if s.total == nil {
 			s.total = &ev
 		}
+		_, s.dropMissing = attempted(what)
+		p.tail = s
 	case strings.HasPrefix(what, "Total drawn frames: "):
 		s := p.find(r, name, ev)
 		s.total, s.frames = &ev, leadingInt(strings.TrimPrefix(what, "Total drawn frames: "))
+		if n, ok := attempted(what); ok { // 遅れがひどい回ほど描けた数が減るので、試みた数で長さを測る
+			s.frames, s.lagMissing = n, true
+		}
+		p.tail = s
 	case strings.HasPrefix(what, "Number of lagged frames due to rendering lag"):
 		rate, ok := percent(what)
-		p.find(r, name, ev).lag = &sample{rate: rate, readable: ok, ev: ev}
+		p.tail = p.find(r, name, ev)
+		p.tail.lag = &sample{rate: rate, readable: ok, ev: ev}
 	case strings.HasPrefix(what, "Number of dropped frames due to insufficient bandwidth"):
 		rate, ok := percent(what)
-		p.find(r, name, ev).drop = &sample{rate: rate, readable: ok, ev: ev}
+		p.tail = p.find(r, name, ev)
+		p.tail.drop = &sample{rate: rate, readable: ok, ev: ev}
 	}
 }
 
 func (p *parser) begin(r role, name string, ev Evidence) *session {
 	p.count[r]++
 	n := p.count[r]
-	s := &session{role: r, name: name, fps: p.fps(), where: fmt.Sprintf("%sの%d回目(%s、%sに終了)", r, n, name, clock(ev))}
+	s := &session{role: r, name: name, start: ev, frames: -1, fps: p.fps(), where: fmt.Sprintf("%sの%d回目(%s、%sに終了)", r, n, name, clock(ev))}
 	p.sessions = append(p.sessions, s)
 	p.seen[r] = true
 	return s
@@ -510,8 +550,18 @@ func (p *parser) fps() float64 {
 	return 60
 }
 
-// isShort は、1分に満たない回かを返す。長さが分からなければ短いとはみなさない。
-func isShort(frames int, fps float64) bool { return frames > 0 && float64(frames) < 60*fps }
+// attempted は、「N (M attempted)」の M を読む。
+func attempted(s string) (int, bool) {
+	s, ok := strings.CutSuffix(s, " attempted)")
+	if !ok {
+		return 0, false
+	}
+	n := leadingInt(s[strings.LastIndexByte(s, '(')+1:])
+	return n, n >= 0
+}
+
+// isShort は、1分に満たない回かを返す。長さが分からなければ(負の値)短いとはみなさない。
+func isShort(frames int, fps float64) bool { return frames >= 0 && float64(frames) < 60*fps }
 
 func (p *parser) sceneLine(msg string, ev Evidence) {
 	item := strings.TrimLeft(msg, " ")
@@ -530,13 +580,14 @@ func (p *parser) sceneLine(msg string, ev Evidence) {
 	if rest, ok := strings.CutPrefix(item, "- source: '"); ok {
 		if name, id, ok := nameAndID(rest); ok {
 			depth = min(depth, len(p.parents))
-			p.items = append(p.items, sceneItem{p.parents[depth-1], Source{name, id, !disabled, ev}})
+			p.items = append(p.items, sceneItem{container: p.parents[depth-1], Source: Source{name, id, !disabled, ev}})
 			p.parents = append(p.parents[:depth], name)
 		}
 	} else if rest, ok := strings.CutPrefix(item, "- filter: '"); ok {
 		if name, id, ok := nameAndID(rest); ok {
-			parent := p.parents[min(depth, len(p.parents))-1]
-			p.filters[filterKey{parent, name}] = Filter{parent, name, id, !disabled, ev}
+			if parent := p.parents[min(depth, len(p.parents))-1]; parent != "" {
+				p.filters[filterKey{parent, name}] = Filter{parent, name, id, !disabled, ev}
+			}
 		}
 	}
 }
@@ -565,12 +616,19 @@ func (p *parser) userAction(msg string, ev Evidence) {
 	}
 	if a, scene, ok := between("User added source '", " to scene '"); ok {
 		if name, id, ok := nameAndID(a); ok {
-			p.items = append(p.items, sceneItem{scene, Source{name, id, true, ev}})
+			p.items = append(p.items, sceneItem{container: scene, Source: Source{name, id, true, ev}})
 		}
 	} else if a, scene, ok := between("User Removed source '", " from scene '"); ok {
 		if name, _, ok := nameAndID(a); ok {
-			p.items = slices.DeleteFunc(p.items, func(s sceneItem) bool { return s.container == scene && s.Name == name })
-			p.dropOrphans()
+			// 同じ素材が2つあっても、どちらを消したかは記録されない。隠れているほうから消す。
+			at := p.itemsNamed(scene, name)
+			if i := slices.IndexFunc(at, func(i int) bool { return !p.items[i].Enabled }); i >= 0 {
+				at = at[i:]
+			}
+			if len(at) > 0 {
+				p.items = slices.Delete(p.items, at[0], at[0]+1)
+				p.dropOrphans()
+			}
 		}
 	} else if scene, ok := strings.CutPrefix(msg, "User added scene '"); ok {
 		p.scenes[strings.TrimSuffix(scene, "'")] = true
@@ -578,12 +636,12 @@ func (p *parser) userAction(msg string, ev Evidence) {
 		delete(p.scenes, strings.TrimSuffix(scene, "'"))
 		p.dropOrphans()
 	} else if a, parent, ok := between("User added filter '", " to source '"); ok {
-		if name, id, ok := nameAndID(a); ok {
+		if name, id, ok := nameAndID(a); ok && p.listed(parent) {
 			p.filters[filterKey{parent, name}] = Filter{parent, name, id, true, ev}
 		}
 	} else if a, parent, ok := between("User duplicated filter '", "' to source '"); ok {
 		if i := strings.LastIndex(a, " from '"); i >= 0 {
-			if name, id, ok := nameAndID(a[:i]); ok {
+			if name, id, ok := nameAndID(a[:i]); ok && p.listed(parent) {
 				p.filters[filterKey{parent, name}] = Filter{parent, name, id, true, ev}
 			}
 		}
@@ -638,11 +696,9 @@ func (p *parser) visibility(msg string, ev Evidence) {
 	enabled := state == "enabled"
 	if rest, ok := strings.CutPrefix(a, "User set sceneitem '"); ok {
 		item, scene, ok := cutLast(rest, " on scene '")
-		if name, _, ok2 := nameAndID(item); ok && ok2 {
-			for i := range p.items {
-				if p.items[i].container == scene && p.items[i].Name == name {
-					p.items[i].Enabled, p.items[i].Evidence = enabled, ev
-				}
+		if name, id, ok2 := nameAndID(item); ok && ok2 {
+			if it := p.numbered(scene, name, leadingInt(id), enabled); it != nil {
+				it.Enabled, it.Evidence = enabled, ev
 			}
 		}
 	} else if rest, ok := strings.CutPrefix(a, "User set filter '"); ok {
@@ -653,6 +709,40 @@ func (p *parser) visibility(msg string, ev Evidence) {
 			}
 		}
 	}
+}
+
+// itemsNamed は、シーンに置かれた同じ名前の素材の位置を返す。
+func (p *parser) itemsNamed(scene, name string) (at []int) {
+	for i, it := range p.items {
+		if it.container == scene && it.Name == name {
+			at = append(at, i)
+		}
+	}
+	return at
+}
+
+// numbered は、番号の素材を返す。初めて見る番号なら、番号が分かっていない素材に割り当てる。
+func (p *parser) numbered(scene, name string, n int, enabled bool) *sceneItem {
+	var free *sceneItem
+	for _, i := range p.itemsNamed(scene, name) {
+		it := &p.items[i]
+		if it.number == n {
+			return it
+		}
+		// 切り替わったのだから、今は逆の状態のはず。
+		if it.number == 0 && (free == nil || free.Enabled == enabled && it.Enabled != enabled) {
+			free = it
+		}
+	}
+	if free != nil {
+		free.number = n
+	}
+	return free
+}
+
+// listed は、シーンの一覧にある素材かシーンかを返す。全体の音声機器は一覧に出ないので、比べない。
+func (p *parser) listed(name string) bool {
+	return p.scenes[name] || slices.ContainsFunc(p.items, func(it sceneItem) bool { return it.Name == name })
 }
 
 // dropOrphans は、置き場所がなくなった素材とフィルターを除く。
@@ -666,7 +756,9 @@ func (p *parser) dropOrphans() {
 			exists[it.Name] = true
 		}
 		n := len(p.items)
-		p.items = slices.DeleteFunc(p.items, func(s sceneItem) bool { return !exists[s.container] || s.container == s.Name })
+		p.items = slices.DeleteFunc(p.items, func(s sceneItem) bool {
+			return s.container != "" && !exists[s.container] || s.container == s.Name
+		})
 		if len(p.items) < n {
 			continue // グループが消えると、中の素材も消える
 		}
@@ -701,6 +793,7 @@ func (p *parser) snapshot() *Config {
 		slices.SortFunc(c.Plugins.V, func(a, b Plugin) int { return strings.Compare(a.File, b.File) })
 	}
 	if c.Sources.Known {
+		c.Scenes = slices.Sorted(maps.Keys(p.scenes))
 		byName := map[string]Source{}
 		for _, it := range p.items {
 			s, dup := byName[it.Name]
@@ -747,13 +840,16 @@ func (p *parser) finish(lines int) *Log {
 	if p.saved == nil {
 		p.saved = p.snapshot()
 	}
-	lag := func(s *session) *sample { return s.lag }
-	drop := func(s *session) *sample { return s.drop }
+	if p.tail != nil {
+		p.tail.cut = true
+	}
+	lag := func(s *session) (*sample, bool) { return s.lag, s.lagMissing }
+	drop := func(s *session) (*sample, bool) { return s.drop, s.dropMissing }
 	render := p.samples(lag, streamRole, recordRole)
 	encode := p.encodings
 	if !slices.ContainsFunc(encode, func(s sample) bool { return !s.short }) {
 		// 1分以上の回に行がなければ、その回は0.0%。
-		encode = append(slices.Clone(encode), p.samples(func(*session) *sample { return nil }, streamRole, recordRole)...)
+		encode = append(slices.Clone(encode), p.samples(func(*session) (*sample, bool) { return nil, false }, streamRole, recordRole)...)
 	}
 	return &Log{
 		Config:      *p.saved,
@@ -765,15 +861,17 @@ func (p *parser) finish(lines int) *Log {
 }
 
 // samples は、終わった回ごとの値を集める。症状の行がない回は0.0%とする(R3.7)。
-func (p *parser) samples(get func(*session) *sample, roles ...role) []sample {
+func (p *parser) samples(get func(*session) (v *sample, missing bool), roles ...role) []sample {
 	var out []sample
 	for _, s := range p.sessions {
 		if !slices.Contains(roles, s.role) {
 			continue
 		}
 		var v sample
-		if got := get(s); got != nil {
+		if got, missing := get(s); got != nil {
 			v = *got
+		} else if missing || s.cut {
+			v.ev = s.start // 読めない値として扱う
 		} else if s.total != nil {
 			v = sample{readable: true, ev: *s.total}
 		} else {
@@ -798,7 +896,7 @@ func (p *parser) result(samples []sample, roles ...role) Measure {
 			unknown.Evidence = append(unknown.Evidence, ev)
 		}
 	}
-	if slices.ContainsFunc(samples, func(s sample) bool { return !s.short }) {
+	if slices.ContainsFunc(samples, func(s sample) bool { return !s.short && s.readable }) {
 		samples = slices.DeleteFunc(slices.Clone(samples), func(s sample) bool { return s.short })
 	}
 	var worst *sample
@@ -823,6 +921,7 @@ func totalFrames(msg string) int {
 	return leadingInt(after)
 }
 
+// leadingInt は、先頭の数字を読む。なければ -1。
 func leadingInt(s string) int {
 	i := 0
 	for i < len(s) && isDigit(s[i]) {
@@ -830,7 +929,7 @@ func leadingInt(s string) int {
 	}
 	n, err := strconv.Atoi(s[:i])
 	if err != nil {
-		return 0
+		return -1
 	}
 	return n
 }

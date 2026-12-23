@@ -109,7 +109,8 @@ type Config struct {
 	Video               Video
 	Audio               Audio
 	Plugins             Value[[]Plugin]
-	VisibilityKnown     bool // 素材の表示・非表示が記録される版か(R2.7)
+	VisibilityKnown     bool     // 素材の表示・非表示が記録される版か(R2.7)
+	Scenes              []string // 名前の変更を見分けるために使う。Sources が分かるときだけ入る
 	Sources             Value[[]Source]
 	Filters             Value[[]Filter]
 	Encoders            Value[[]Encoder] // 名前の順

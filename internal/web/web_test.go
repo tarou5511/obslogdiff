@@ -18,8 +18,10 @@ import (
 const (
 	host  = "127.0.0.1:4321"
 	token = "test-token"
-	good  = "20:00:00.000: OBS 33.0.3 (64-bit, windows)\n20:00:00.000: Output 'simple_stream': stopping\n20:00:00.000: Output 'simple_stream': Total drawn frames: 216000\n"
-	lag   = "20:00:00.000: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 5 (5.0%)\n"
+	head  = "20:00:00.000: OBS 33.0.3 (64-bit, windows)\n20:00:00.000: Output 'simple_stream': stopping\n20:00:00.000: Output 'simple_stream': Total drawn frames: 216000\n"
+	stop  = "20:00:00.000: ==== Streaming Stop ====\n"
+	good  = head + stop
+	bad   = head + "20:00:00.000: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 5 (5.0%)\n" + stop
 )
 
 type field struct{ name, file, value string }
@@ -53,7 +55,7 @@ func do(t *testing.T, dir string, r *http.Request) *httptest.ResponseRecorder {
 func logDir(t *testing.T) string {
 	dir := t.TempDir()
 	for name, text := range map[string]string{
-		"2026-12-01 20-00-00.txt": good, "2026-12-20 20-00-00.txt": good + lag, "2026-12-10 20-00-00.txt": good, "memo.md": "x",
+		"2026-12-01 20-00-00.txt": good, "2026-12-20 20-00-00.txt": bad, "2026-12-10 20-00-00.txt": good, "memo.md": "x",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -66,7 +68,7 @@ func logDir(t *testing.T) string {
 }
 
 func TestR1_1_CompareUploads(t *testing.T) {
-	rec := do(t, "", request("POST", "/compare", field{"good_file", "a.txt", good}, field{"bad_file", "b.txt", good + lag}))
+	rec := do(t, "", request("POST", "/compare", field{"good_file", "a.txt", good}, field{"bad_file", "b.txt", bad}))
 	body := rec.Body.String()
 	if rec.Code != 200 || !strings.Contains(body, "「描画の遅れ」が悪化しています。") || strings.Index(body, "a.txt") > strings.Index(body, "b.txt") {
 		t.Errorf("%d\n%s", rec.Code, body)
@@ -163,8 +165,8 @@ func TestR7_2_NoTempFiles(t *testing.T) {
 
 func TestR7_3_EscapedAndRedacted(t *testing.T) {
 	const scenes = "20:00:00.000: Loaded scenes:\n20:00:00.000: - scene 'S':\n"
-	bad := scenes + "20:00:00.000:     - source: '<script>alert(1)</script> a@mail.example.com' (browser_source)\n20:00:00.000: --------\n" + good + lag
-	body := do(t, "", request("POST", "/compare", field{"good_file", `<b>x`, scenes + "20:00:00.000: --------\n" + good}, field{"bad_file", "b", bad})).Body.String()
+	hostile := scenes + "20:00:00.000:     - source: '<script>alert(1)</script> a@mail.example.com' (browser_source)\n20:00:00.000: --------\n" + bad
+	body := do(t, "", request("POST", "/compare", field{"good_file", `<b>x`, scenes + "20:00:00.000: --------\n" + good}, field{"bad_file", "b", hostile})).Body.String()
 	if strings.Contains(body, "<script>") || strings.Contains(body, "<b>x") || strings.Contains(body, "a@mail") || !strings.Contains(body, "&lt;script&gt;") {
 		t.Errorf("無害化か伏せ字が効いていない\n%s", body)
 	}

@@ -58,6 +58,30 @@ func TestR5_1_OrderBySymptom(t *testing.T) {
 	}
 }
 
+func TestR5_1_MemoryDirection(t *testing.T) {
+	down := Rank(result([]compare.Symptom{compare.RenderLag}, diff("memory", "down", "")))[0]
+	if down.Likelihood != Medium || !strings.Contains(down.Reason, "メモリが減ると") || len(down.NextSteps) == 0 {
+		t.Errorf("メモリの減少は、負荷が下がる変化ではない: %+v", down)
+	}
+	if up := Rank(result([]compare.Symptom{compare.RenderLag}, diff("memory", "up", "")))[0]; up.Likelihood != Low {
+		t.Errorf("メモリの増加: %+v", up)
+	}
+}
+
+// 表のすべての行が、実際の順位付けで使われること。
+func TestR5_1_EveryRuleReachable(t *testing.T) {
+	for _, r := range table.Rules {
+		for _, k := range r.Keys {
+			kind, class, _ := strings.Cut(k, ":")
+			for s, want := range map[compare.Symptom]int{compare.RenderLag: r.Render, compare.EncodeLag: r.Encode, compare.NetworkDrop: r.Network} {
+				if f := Rank(result([]compare.Symptom{s}, diff(kind, class, "")))[0]; f.Score != want {
+					t.Errorf("%s(%s): %d点, want %d点", k, s, f.Score, want)
+				}
+			}
+		}
+	}
+}
+
 func TestR5_1_LikelihoodBoundaries(t *testing.T) {
 	for score, want := range map[int]Likelihood{100: High, 70: High, 69: Medium, 40: Medium, 39: Low, 0: Low} {
 		if got := likelihood(score); got != want {

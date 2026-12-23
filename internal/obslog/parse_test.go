@@ -19,7 +19,8 @@ func stamp(lines ...string) []byte {
 
 func mustParse(t *testing.T, lines ...string) *Log {
 	t.Helper()
-	l, err := Parse(stamp(lines...))
+	// 最後の行が終わりの行だと「途中で切れた」とみなされるので、続きの行を足す。
+	l, err := Parse(append(stamp(lines...), "20:00:00.000: Freeing OBS context data\n"...))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
@@ -371,7 +372,7 @@ func TestR6_1_LineNumbers(t *testing.T) {
 
 func TestR3_2_ShortSessions(t *testing.T) {
 	session := func(name string, frames int, extra ...string) string {
-		return strings.Join(append([]string{fmt.Sprintf("Output '%s': stopping\nOutput '%s': Total drawn frames: %d (9 attempted)", name, name, frames)}, extra...), "\n")
+		return strings.Join(append([]string{fmt.Sprintf("Output '%s': stopping\nOutput '%s': Total drawn frames: 9 (%d attempted)", name, name, frames)}, extra...), "\n")
 	}
 	encode := func(total int, rate string) string {
 		return fmt.Sprintf("Video stopped, number of skipped frames due to encoding lag: 1/%d (%s%%)", total, rate)
@@ -385,7 +386,7 @@ func TestR3_2_ShortSessions(t *testing.T) {
 		{"1分未満は使わない", []string{fps30, session("simple_file_output", 1799, lagged("simple_file_output", "15.0")), encode(1799, "20.0"),
 			session("simple_stream", 1800, lagged("simple_stream", "0.1"))}, 1, 0},
 		{"ちょうど1分は使う", []string{fps30, session("simple_file_output", 1800, lagged("simple_file_output", "15.0")), encode(1800, "20.0"),
-			session("simple_stream", 1800)}, 150, 200},
+			session("simple_stream", 1800, lagged("simple_stream", "0.1"))}, 150, 200},
 		{"短い回しかなければ使う", []string{fps30, session("simple_file_output", 300, lagged("simple_file_output", "15.0")), encode(300, "20.0")}, 150, 200},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -432,6 +433,141 @@ func TestR2_7_VisibilityKnown(t *testing.T) {
 		if got := mustParse(t, "OBS "+v+" (64-bit, windows)").VisibilityKnown; got != want {
 			t.Errorf("%s: VisibilityKnown = %v, want %v", v, got, want)
 		}
+	}
+}
+
+func TestR3_2_LengthFromAttempted(t *testing.T) {
+	long, fps := total("simple_stream"), video("1x1", "1x1", "10/1")
+	for _, tt := range []struct {
+		name, drawn string
+		want        Permille
+	}{
+		{"遅れのため描けた数だけが1分未満", "350 (700 attempted)", 500},
+		{"試みた数も1分未満", "350 (599 attempted)", 0},
+	} {
+		l := mustParse(t, fps, "Output 'simple_file_output': stopping", "Output 'simple_file_output': Total drawn frames: "+tt.drawn, lagged("simple_file_output", "50.0"), long)
+		if l.RenderLag.Rate != tt.want {
+			t.Errorf("%s: %+v", tt.name, l.RenderLag)
+		}
+	}
+	l := mustParse(t, fps, "Output 'simple_file_output': stopping", "Output 'simple_file_output': Total drawn frames: 18 (35 attempted)", lagged("simple_file_output", "48.6"),
+		"Output 'simple_stream': stopping", "Output 'simple_stream': Total drawn frames: 0")
+	if l.RenderLag.Rate != 486 {
+		t.Errorf("0コマの回が、値のある回を押しのけた: %+v", l.RenderLag)
+	}
+}
+
+func TestR3_2_ReplayBufferEncodeLag(t *testing.T) {
+	const stopped = "Video stopped, number of skipped frames due to encoding lag: "
+	replay := "==== Replay Buffer Start ====\nOutput 'replay_buffer': stopping\n" + stopped + "10800/36000 (30.0%)\n==== Replay Buffer Stop ===="
+	l := mustParse(t, streamStart, total("simple_stream"), stopped+"360/36000 (1.0%)", streamStop, replay)
+	if l.EncodeLag.State != Measured || l.EncodeLag.Rate != 10 {
+		t.Errorf("後のリプレイバッファを数えた: %+v", l.EncodeLag)
+	}
+	l = mustParse(t, streamStart, total("simple_stream"), streamStop, replay)
+	if l.EncodeLag.State != Measured || l.EncodeLag.Rate != 0 {
+		t.Errorf("配信中の遅れが0のとき、後のリプレイバッファを数えた: %+v", l.EncodeLag)
+	}
+	l = mustParse(t, replay, streamStart, total("simple_stream"), stopped+"360/36000 (1.0%)", streamStop)
+	if l.EncodeLag.Rate != 10 {
+		t.Errorf("前のリプレイバッファを数えた: %+v", l.EncodeLag)
+	}
+}
+
+func TestR3_8_R3_11_CutWhileStopping(t *testing.T) {
+	const out = "Output 'simple_stream': "
+	stop := out + "stopping\n" + out + "Total frames output: 1000\n"
+	for _, tt := range []struct {
+		name                 string
+		lines                []string
+		render, encode, drop State
+		partial              bool
+	}{
+		{"症状の行の前で切れた", []string{streamStart, stop + out + "Total drawn frames: 900 (1000 attempted)"}, Unknown, Unknown, Unknown, false},
+		{"描画の行の後で切れた", []string{streamStart, stop + out + "Total drawn frames: 900 (1000 attempted)", lagged("simple_stream", "10.0")}, Measured, Unknown, Unknown, false},
+		{"2回目がstoppingで切れた", []string{streamStart, total("simple_stream"), streamStop, streamStart, out + "stopping"}, Measured, Measured, Measured, true},
+		{"切れていない", []string{streamStart, total("simple_stream"), streamStop}, Measured, Measured, Measured, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l, err := Parse(stamp(tt.lines...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if l.RenderLag.State != tt.render || l.EncodeLag.State != tt.encode || l.NetworkDrop.State != tt.drop || l.RenderLag.Partial != tt.partial {
+				t.Errorf("描画 %+v\nエンコード %+v\n回線 %+v", l.RenderLag, l.EncodeLag, l.NetworkDrop)
+			}
+		})
+	}
+	l := mustParse(t, streamStart, out+"stopping", out+"Total frames output: 900 (1000 attempted)", out+"Total drawn frames: 900 (1000 attempted)", streamStop)
+	if l.RenderLag.State != Unknown || l.NetworkDrop.State != Unknown || l.EncodeLag.State != Measured {
+		t.Errorf("attemptedがあるのに症状の行がない: %+v %+v", l.RenderLag, l.NetworkDrop)
+	}
+}
+
+func TestR2_4_EncodersOfLastSession(t *testing.T) {
+	enc := func(name string) string { return "[obs-nvenc: '" + name + "'] settings:\n\tbitrate: 1" }
+	names := func(l *Log) (out []string) {
+		for _, e := range l.Config.Encoders.V {
+			out = append(out, e.Name)
+		}
+		return out
+	}
+	rec, str := enc("simple_video_recording"), enc("simple_video_stream")
+	for _, tt := range []struct {
+		name  string
+		lines []string
+		want  []string
+	}{
+		{"前の録画だけで使った", []string{rec, recStart, total("simple_file_output"), recStop, str, streamStart, total("simple_stream"), streamStop}, []string{"simple_video_stream"}},
+		{"同時に使った", []string{str, streamStart, rec, recStart, total("simple_file_output"), recStop, total("simple_stream"), streamStop}, []string{"simple_video_recording", "simple_video_stream"}},
+		{"再接続では捨てない", []string{str, streamStart, rec, recStart, total("simple_file_output"), recStop, "Output 'simple_stream': stopping", reconnect, str, total("simple_stream"), streamStop}, []string{"simple_video_recording", "simple_video_stream"}},
+	} {
+		if got := names(mustParse(t, tt.lines...)); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestR2_5_SameSourceTwice(t *testing.T) {
+	twice := scenes("- scene 'S':", "    - source: 'a' (x)", "    - source: 'a' (x)")
+	for _, tt := range []struct {
+		name    string
+		actions []string
+		exists  bool
+		enabled bool
+	}{
+		{"1つ消す", []string{"User Removed source 'a' (x) from scene 'S'"}, true, true},
+		{"2つ消す", []string{"User Removed source 'a' (x) from scene 'S'", "User Removed source 'a' (x) from scene 'S'"}, false, false},
+		{"1つ隠す", []string{"User set sceneitem 'a' (2) on scene 'S' to disabled"}, true, true},
+		{"2つとも隠す", []string{"User set sceneitem 'a' (2) on scene 'S' to disabled", "User set sceneitem 'a' (1) on scene 'S' to disabled"}, true, false},
+		{"同じ1つを2度隠す", []string{"User set sceneitem 'a' (2) on scene 'S' to disabled", "User set sceneitem 'a' (2) on scene 'S' to disabled"}, true, true},
+		{"隠して戻す", []string{"User set sceneitem 'a' (2) on scene 'S' to disabled", "User set sceneitem 'a' (1) on scene 'S' to disabled", "User set sceneitem 'a' (2) on scene 'S' to enabled"}, true, true},
+	} {
+		v := mustParse(t, append([]string{version, twice}, tt.actions...)...).Config.Sources.V
+		if (len(v) == 1) != tt.exists || tt.exists && v[0].Enabled != tt.enabled {
+			t.Errorf("%s: %+v", tt.name, v)
+		}
+	}
+}
+
+func TestR2_5_FilterOnUnlistedSource(t *testing.T) {
+	l := mustParse(t, version, scenes("- scene 'S':", "    - source: 'a' (x)"), "User added filter 'f' (gain_filter) to source 'マイク'", "User added filter 'g' (gain_filter) to source 'a'")
+	if f := l.Config.Filters.V; len(f) != 1 || f[0].Name != "g" {
+		t.Errorf("一覧に出ない全体の音声機器のフィルターを足した: %+v", f)
+	}
+}
+
+func TestR2_6_FilterAfterOmission(t *testing.T) {
+	l := mustParse(t, version, scenes("- scene 'S':", "    - source: 'a' (x)", "Last log entry repeated for 4 more lines", "        - filter: 'f' (y)", "    - source: 'b' (x)", "        - filter: 'g' (y)"))
+	if f := l.Config.Filters.V; len(f) != 1 || f[0].Name != "g" || f[0].Parent != "b" {
+		t.Errorf("省略された素材のフィルターを、別の素材に付けた: %+v", f)
+	}
+}
+
+func TestR2_1_InterruptedPluginList(t *testing.T) {
+	l := mustParse(t, "  Loaded Modules:", "    a.dll", "CPU Name: 割り込み", "    b.dll", rule, "    c.dll")
+	if p := l.Config.Plugins.V; len(p) != 2 || l.Config.CPU.V != "割り込み" {
+		t.Errorf("%+v %+v", p, l.Config.CPU)
 	}
 }
 

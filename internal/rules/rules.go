@@ -130,12 +130,16 @@ func evaluate(d compare.Difference, worsened []compare.Symptom) Finding {
 		f.Score, f.Likelihood, f.Reason = score, likelihood(score), reason
 		return f
 	}
+	relief := d.Class == compare.Down
+	if d.Kind == "memory" { // メモリだけは、増えるほど楽になる
+		relief = d.Class == compare.Up
+	}
 	switch {
 	case d.Class == compare.Slight:
 		return fixed(table.Relief, "変化がわずかで、負荷はほとんど変わらないため。")
 	case d.Class == compare.Hidden:
 		return fixed(table.Relief, "追加されたが非表示で、ふつうは負荷にならないため。")
-	case d.Class == compare.Down, strings.HasSuffix(d.Kind, ".removed"), strings.HasSuffix(d.Kind, ".disabled"):
+	case relief, strings.HasSuffix(d.Kind, ".removed"), strings.HasSuffix(d.Kind, ".disabled"):
 		return fixed(table.Relief, "負荷が下がる向きの変化で、悪化の理由になりにくいため。")
 	case strings.HasSuffix(d.Kind, ".renamed"):
 		return fixed(table.Swap, "名前だけの変更なら負荷は変わらないが、別の素材に入れ替えた場合は影響することがあるため。")

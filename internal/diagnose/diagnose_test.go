@@ -17,6 +17,7 @@ func log(lines ...string) Input {
 	for l := range strings.SplitSeq(strings.Join(lines, "\n"), "\n") {
 		b.WriteString("20:00:00.000: " + l + "\n")
 	}
+	b.WriteString("20:00:00.000: Freeing OBS context data\n") // 終わりの行で途切れた形にしない
 	return Input{`C:\Users\testuser\logs\2026-12-20 20-00-00.txt`, []byte(b.String())}
 }
 

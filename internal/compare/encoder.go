@@ -87,7 +87,7 @@ func (d *differ) encoder(role string, g, b obslog.Encoder) {
 		gs, bs := g.Settings[k], b.Settings[k]
 		gn, err1 := strconv.Atoi(gs.Value)
 		bn, err2 := strconv.Atoi(bs.Value)
-		if err1 != nil || err2 != nil || gn == bn || !sameMode || fixedBitrate(gr.Value) {
+		if err1 != nil || err2 != nil || gn == bn || !sameMode || !usesQuality(gr.Value, k) {
 			continue
 		}
 		class := Up // 小さいほど高画質で重い
@@ -112,7 +112,7 @@ func (d *differ) encoder(role string, g, b obslog.Encoder) {
 		}
 		differ("encoder.preset", class, gs.Value, bs.Value, gs.Evidence, bs.Evidence)
 	}
-	d.encoderSize(differ, g, b)
+	d.encoderSize(role, g, b)
 
 	for _, k := range slices.Sorted(maps.Keys(g.Settings)) {
 		gs, bs := g.Settings[k], b.Settings[k]
@@ -127,7 +127,7 @@ func (d *differ) encoder(role string, g, b obslog.Encoder) {
 }
 
 // encoderSize は、映像の出力解像度と別に決めた大きさだけを比べる(R4.4)。
-func (d *differ) encoderSize(differ func(kind, class, before, after string, ge, be obslog.Evidence), g, b obslog.Encoder) {
+func (d *differ) encoderSize(role string, g, b obslog.Encoder) {
 	size := func(e obslog.Encoder) obslog.Resolution {
 		_, w := positive(e, "width")
 		_, h := positive(e, "height")
@@ -138,11 +138,10 @@ func (d *differ) encoderSize(differ func(kind, class, before, after string, ge, 
 	if gs == bs || gs.W*gs.H == 0 || bs.W*bs.H == 0 || follows {
 		return
 	}
-	class := pixels(gs, bs)
-	if class == Slight {
-		class = ""
+	rows := func(e obslog.Encoder) []obslog.Evidence {
+		return []obslog.Evidence{e.Settings["width"].Evidence, e.Settings["height"].Evidence}
 	}
-	differ("encoder.resolution", class, showResolution(gs), showResolution(bs), g.Settings["width"].Evidence, b.Settings["width"].Evidence)
+	d.add(Difference{Kind: "encoder.resolution", Class: pixels(gs, bs), Subject: role, Before: showResolution(gs), After: showResolution(bs), Good: rows(g), Bad: rows(b)})
 }
 
 func positive(e obslog.Encoder, keys ...string) (key string, n int) {
@@ -154,9 +153,21 @@ func positive(e obslog.Encoder, keys ...string) (key string, n int) {
 	return "", 0
 }
 
-// fixedBitrate は、画質の値を使わない方式かを返す。使わない値は、版によって0や初期値が出る。
-func fixedBitrate(mode string) bool {
-	return strings.EqualFold(mode, "CBR") || strings.EqualFold(mode, "ABR")
+// usesQuality は、その方式で画質の値を使うかを返す。使わない値も、0や初期値としてログに出る。
+func usesQuality(mode, key string) bool {
+	mode = strings.ToUpper(mode)
+	constantQP := strings.Contains(mode, "QP")
+	switch {
+	case mode == "":
+		return true
+	case mode == "CBR", mode == "ABR":
+		return false
+	case key == "icq quality":
+		return strings.Contains(mode, "ICQ")
+	case key == "crf", key == "cq":
+		return !constantQP
+	}
+	return constantQP // cqp、qp、qpi など
 }
 
 // plain は、「true (20 frames)」のような補足を除く。

@@ -18,7 +18,11 @@ import (
 	"time"
 )
 
-const okLog = "20:00:00.000: OBS 33.0.3 (64-bit, windows)\n20:00:00.000: Output 'simple_stream': stopping\n20:00:00.000: Output 'simple_stream': Total drawn frames: 216000\n"
+const (
+	head  = "20:00:00.000: OBS 33.0.3 (64-bit, windows)\n20:00:00.000: Output 'simple_stream': stopping\n20:00:00.000: Output 'simple_stream': Total drawn frames: 216000\n"
+	stop  = "20:00:00.000: ==== Streaming Stop ====\n"
+	okLog = head + stop
+)
 
 func files(t *testing.T, texts ...string) []string {
 	var out []string
@@ -39,7 +43,7 @@ func cli(args ...string) (code int, stdout, stderr string) {
 }
 
 func TestR8_2_R8_3_TwoFiles(t *testing.T) {
-	f := files(t, okLog, okLog+"20:00:00.000: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 5 (5.0%)\n")
+	f := files(t, okLog, head+"20:00:00.000: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 5 (5.0%)\n"+stop)
 	code, out, _ := cli(f...)
 	if code != 0 || !strings.Contains(out, "「描画の遅れ」が悪化しています。") {
 		t.Errorf("%d\n%s", code, out)

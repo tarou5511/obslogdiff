@@ -42,6 +42,7 @@ func parse(t *testing.T, lines ...string) *obslog.Log {
 	for l := range strings.SplitSeq(strings.Join(append([]string{"OBS 33.0.3 (64-bit, windows)"}, lines...), "\n"), "\n") {
 		b.WriteString("20:00:00.000: " + l + "\n")
 	}
+	b.WriteString("20:00:00.000: Freeing OBS context data\n") // 終わりの行で途切れた形にしない
 	l, err := obslog.Parse([]byte(b.String()))
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +115,8 @@ func TestR4_1_Differences(t *testing.T) {
 		{"Intelのプリセット", []string{enc("qsv encoder", st, "target_usage: TU7")}, []string{enc("qsv encoder", st, "target_usage: TU1")}, []string{"encoder.preset:up|配信|TU7>TU1"}},
 		{"知らないプリセット", []string{enc("obs-nvenc", st, "preset: p6")}, []string{enc("obs-nvenc", st, "preset: 謎")}, []string{"encoder.preset|配信|p6>謎"}},
 		{"Intelのビットレート", []string{enc("qsv encoder", st, "target_bitrate: 9000")}, []string{enc("qsv encoder", st, "target_bitrate: 6000")}, []string{"encoder.bitrate:down|配信|9000>6000"}},
+		{"方式で使わない画質", []string{enc("obs-nvenc", st, "rate_control: VBR", "cqp: 20", "cq: 30")}, []string{enc("obs-nvenc", st, "rate_control: VBR", "cqp: 10", "cq: 25")}, []string{"encoder.quality:up|配信|cq 30>cq 25"}},
+		{"エンコーダーの解像度のわずかな変化", []string{enc("x", st, "width: 100", "height: 100")}, []string{enc("x", st, "width: 102", "height: 100")}, []string{"encoder.resolution:slight|配信|100x100>102x100"}},
 		{"方式が違えば画質は比べない", []string{enc("x264 encoder", st, "rate_control: CRF", "bitrate: 0", "buffer size: 0", "crf: 23")}, []string{enc("x264 encoder", st, "rate_control: CBR", "bitrate: 6000", "buffer size: 6000", "crf: 0")},
 			[]string{"encoder.rate_control|配信|CRF>CBR"}},
 		{"ビットレートに連動する項目", []string{enc("obs-nvenc", st, "rate_control: VBR", "bitrate: 6000", "max_bitrate: 9000", "buffer size: 6000")}, []string{enc("obs-nvenc", st, "rate_control: VBR", "bitrate: 8000", "max_bitrate: 12000", "buffer size: 8000")},
@@ -227,6 +230,39 @@ func TestR4_3_Renamed(t *testing.T) {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestR4_3_R4_4_RenamedScene(t *testing.T) {
+	log := func(scene string, more ...string) *obslog.Log {
+		return parse(t, "Loaded scenes:\n- scene '"+scene+"':\n    - filter: '色' (clut_filter)\n"+src("画面", "game_capture")+"\n--------\n"+strings.Join(more, "\n"))
+	}
+	for name, bad := range map[string]*obslog.Log{"別の名前": log("Main"), "起動中に変更": log("メイン", "Source 'メイン' renamed to 'Main'")} {
+		if got := brief(Compare(log("メイン"), bad).Differences); len(got) != 0 {
+			t.Errorf("%s: シーンの名前だけの変更で違いが出た: %q", name, got)
+		}
+	}
+}
+
+func TestR4_1_R4_3_RenamedAndShown(t *testing.T) {
+	good, bad := parse(t, scenes(src("旧", "game_capture")+" (disabled)")), parse(t, scenes(src("新", "game_capture")))
+	want := []string{"source.enabled:capture|新|非表示>表示", "source.renamed:capture|新|旧>新"}
+	if got := brief(Compare(good, bad).Differences); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestR4_2_SameFPS(t *testing.T) {
+	if got := brief(Compare(parse(t, video("1x1", "1x1", "60/1")), parse(t, video("1x1", "1x1", "60000/1000"))).Differences); len(got) != 0 {
+		t.Errorf("同じfpsが違いになった: %q", got)
+	}
+}
+
+func TestR6_1_EncoderHeightEvidence(t *testing.T) {
+	const name = "simple_video_stream"
+	r := Compare(parse(t, enc("x", name, "width: 100", "height: 100")), parse(t, enc("x", name, "width: 100", "height: 200")))
+	if len(r.Differences) != 1 || len(r.Differences[0].Bad) != 2 || !strings.Contains(r.Differences[0].Bad[1].Text, "height: 200") {
+		t.Errorf("高さの行が根拠にない: %+v", r.Differences)
 	}
 }
 

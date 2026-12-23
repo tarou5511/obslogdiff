@@ -80,6 +80,9 @@ func differences(good, bad *obslog.Config) ([]Difference, []UnknownItem) {
 	gv, bv := good.Video, bad.Video
 	value(d, "video.base_resolution", gv.Base, bv.Base, showResolution, pixels)
 	value(d, "video.output_resolution", gv.Output, bv.Output, showResolution, pixels)
+	if gv.FPS.V.Num*bv.FPS.V.Den == bv.FPS.V.Num*gv.FPS.V.Den {
+		bv.FPS.V = gv.FPS.V // 60/1 と 60000/1000 は同じ
+	}
 	value(d, "video.fps", gv.FPS, bv.FPS, showFPS, func(g, b obslog.Ratio) string { return trend(fps(g), fps(b), 5) })
 	value(d, "video.format", gv.Format, bv.Format, text, nil)
 	value(d, "video.downscale_filter", gv.Downscale, bv.Downscale, text, nil)
@@ -203,6 +206,7 @@ type item struct {
 func (d *differ) sources() {
 	g, b := d.good.Sources, d.bad.Sources
 	if !both(d, "source", g, b) {
+		both(d, "filter", d.good.Filters, d.bad.Filters)
 		return
 	}
 	d.partial("source", g.Partial, b.Partial)
@@ -218,6 +222,10 @@ func (d *differ) sources() {
 		return out
 	}
 	renamed := d.items("source", sources(g.V), sources(b.V), g.Partial, b.Partial, visible)
+	added, removed, _ := split(d.good.Scenes, d.bad.Scenes, func(s string) string { return s })
+	if len(added) == 1 && len(removed) == 1 && !g.Partial && !b.Partial {
+		renamed[removed[0]] = added[0] // シーンの名前だけが変わった。付いているフィルターを同じものとして比べる
+	}
 
 	filters := func(list []obslog.Filter, rename map[string]string) []item {
 		var out []item
@@ -269,6 +277,7 @@ func (d *differ) items(kind string, good, bad []item, goodPartial, badPartial, v
 			renamed[old.name] = x.name
 			d.add(Difference{Kind: kind + ".renamed", Class: x.class, Subject: x.subject, Before: old.name, After: x.name,
 				Good: []obslog.Evidence{old.ev}, Bad: []obslog.Evidence{x.ev}})
+			common = append(common, [2]item{*old, x}) // 表示の切り替えも調べる
 			continue
 		}
 		diff := Difference{Kind: kind + ".added", Class: x.class, Subject: x.subject, After: x.id, Bad: []obslog.Evidence{x.ev}}
