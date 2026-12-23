@@ -127,6 +127,8 @@ func Message(err error) string {
 	switch {
 	case errors.Is(err, obslog.ErrTooLarge):
 		return fmt.Sprintf("%sが大きすぎて読み込めません。上限は%dMBです。", who, obslog.MaxSize>>20)
+	case errors.Is(err, obslog.ErrTooComplex):
+		return who + "は、素材や操作の記録が多すぎて処理できません。別の日のログを選んでください。"
 	case errors.Is(err, obslog.ErrNotOBSLog):
 		return who + "は、OBSのログとして読めませんでした。OBSの「ヘルプ」→「ログファイル」にあるファイルを選んでください。"
 	}
@@ -166,8 +168,11 @@ func Run(good, bad Input) (*Report, error) {
 		return nil, err
 	}
 	result := compare.Compare(logs[0], logs[1])
-	v := view{redact.New(good.Data, bad.Data)}
+	v := view{redact.New(good.Data, bad.Data, []byte(good.Name), []byte(bad.Name))}
 	r := v.report(result, rules.Rank(result))
+	if v.r.TooManyNames {
+		r.Notes = append(r.Notes, "ユーザー名らしい文字が多すぎるため、伏せきれていないものがあるかもしれません。人に見せる前に確かめてください。")
+	}
 	r.Good = File{v.r.String(baseName(good.Name)), logs[0].Lines}
 	r.Bad = File{v.r.String(baseName(bad.Name)), logs[1].Lines}
 	return r, nil

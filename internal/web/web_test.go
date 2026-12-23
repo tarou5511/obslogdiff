@@ -105,6 +105,22 @@ func TestR1_2_OnlyListedFiles(t *testing.T) {
 	}
 }
 
+func TestR7_3_ListHidesFileNames(t *testing.T) {
+	dir := logDir(t)
+	if err := os.WriteFile(filepath.Join(dir, "a@mail.example.com.txt"), []byte(good), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body := do(t, dir, request("GET", "/")).Body.String()
+	m := regexp.MustCompile(`<option value="([0-9a-f]+)">\[メール\]`).FindStringSubmatch(body)
+	if strings.Contains(body, "a@mail") || m == nil {
+		t.Fatalf("元のファイル名がHTMLに残った\n%s", body)
+	}
+	rec := do(t, dir, request("POST", "/compare", field{name: "good", value: m[1]}, field{name: "bad", value: "2026-12-20 20-00-00.txt"}))
+	if rec.Code != 200 {
+		t.Errorf("目印で選べない: %d", rec.Code)
+	}
+}
+
 func TestR1_3_R1_4_Errors(t *testing.T) {
 	big := strings.Repeat("x", obslog.MaxSize+1)
 	for _, tt := range []struct {

@@ -34,6 +34,7 @@ func Read(r io.Reader) ([]byte, error) {
 func Parse(data []byte) (*Log, error) {
 	data = bytes.TrimPrefix(data, []byte("\ufeff"))
 	p := newParser()
+	p.lastStop = lastStop(data)
 	line := 0
 	for len(data) > 0 {
 		var raw []byte
@@ -52,7 +53,31 @@ func Parse(data []byte) (*Log, error) {
 	if !p.recognized {
 		return nil, ErrNotOBSLog
 	}
-	return p.finish(line), nil
+	log := p.finish(line)
+	if p.tooComplex {
+		return nil, ErrTooComplex
+	}
+	return log, nil
+}
+
+// lastStop は、配信・録画が最後に終わった行の番号を返す。設定を写すのを、この1回だけにするため。
+func lastStop(data []byte) int {
+	for end := len(data); ; {
+		end = bytes.LastIndex(data[:end], []byte("': stopping"))
+		if end < 0 {
+			return 0
+		}
+		tail := bytes.TrimPrefix(data[end+len("': stopping"):], []byte{'\r'})
+		if len(tail) > 0 && tail[0] != '\n' {
+			continue // 行の途中。行の先頭を探す前に外さないと、長い1行で遅くなる
+		}
+		start := bytes.LastIndexByte(data[:end], '\n') + 1
+		msg, ok := cutTime(data[start:end])
+		name, isOutput := bytes.CutPrefix(msg, []byte("Output '"))
+		if ok && isOutput && end-start < maxLine && outputRole(string(name)) != otherRole {
+			return bytes.Count(data[:start], []byte{'\n'}) + 1
+		}
+	}
 }
 
 // cutTime は、行の先頭の「時:分:秒.ミリ秒: 」を外す。
@@ -132,7 +157,16 @@ type sceneItem struct {
 
 type filterKey struct{ parent, name string }
 
+const (
+	maxEntries = 10_000     // 素材、フィルター、プラグイン、エンコーダーの設定の合計(R1.5)
+	maxWork    = 20_000_000 // 一覧を調べ直す回数の合計。時間で区切ると、PCの速さで結果が変わる(R5.2)
+	maxShown   = 10         // 「不明」の根拠として見せる行の数
+)
+
 type parser struct {
+	work       int // 一覧を調べ直した回数
+	tooComplex bool
+
 	recognized bool
 	block      block
 
@@ -150,14 +184,14 @@ type parser struct {
 	items   []sceneItem
 	filters map[filterKey]Filter
 
-	saved *Config // 最後の配信・録画が終わった時点(R2.4)
+	lastStop int     // 配信・録画が最後に終わった行。なければ0
+	saved    *Config // その時点の設定(R2.4)
 
 	sessions  []*session        // 終わった配信・録画
 	encodings []sample          // エンコードの遅れの行
 	open      map[role]Evidence // 始まったまま終わっていない配信・録画
 	seen      map[role]bool     // 記録がある役割
 	count     map[role]int      // 終わった回の数
-	changed   bool              // 前に控えてから、出力以外の行があったか
 	idle      bool              // 配信・録画がすべて終わっているか
 	encoded   int               // 前の「Video stopped」までに終わった回の数
 	tail      *session          // 最後の行が終わりの行なら、その回
@@ -196,8 +230,14 @@ func newParser() *parser {
 		open:     map[role]Evidence{},
 		seen:     map[role]bool{},
 		count:    map[role]int{},
-		changed:  true,
 	}
+}
+
+// spend は、一覧の全体を調べる前に呼ぶ。上限を超えていれば false を返し、呼んだ側は何もしない。
+func (p *parser) spend(n int) bool {
+	p.work += n
+	p.tooComplex = p.tooComplex || p.work > maxWork
+	return !p.tooComplex
 }
 
 func known[T any](v T, ev ...Evidence) Value[T] { return Value[T]{V: v, Known: true, Evidence: ev} }
@@ -210,11 +250,11 @@ var (
 )
 
 func (p *parser) line(msg string, ev Evidence) {
-	if msg == "" {
+	if msg == "" || p.tooComplex {
 		return
 	}
-	p.changed = p.changed || msg[0] != 'O'
 	p.tail = nil
+	p.tooComplex = len(p.items)+len(p.filters)+len(p.plugins) > maxEntries
 	if p.continueBlock(msg, ev) {
 		return
 	}
@@ -493,8 +533,8 @@ func (p *parser) output(rest string, ev Evidence) {
 		delete(p.open, r)
 		p.idle = len(p.open) == 0
 		p.tail = p.begin(r, name, ev)
-		if p.changed { // 終了の行だけが大量に続くログで、同じ写しを作り続けない
-			p.saved, p.changed = p.snapshot(), false
+		if ev.Line == p.lastStop {
+			p.saved = p.snapshot()
 		}
 	case strings.HasPrefix(what, "Reconnecting in "):
 		// 再接続のたびに stopping が出るので、まだ終わっていない(R3.11)。
@@ -536,6 +576,9 @@ func (p *parser) begin(r role, name string, ev Evidence) *session {
 // find は、直前に終わった同じ名前の出力を返す。ログが途中から始まっていれば新しく作る。
 func (p *parser) find(r role, name string, ev Evidence) *session {
 	for _, s := range slices.Backward(p.sessions) {
+		if !p.spend(1) {
+			break
+		}
 		if s.name == name {
 			return s
 		}
@@ -666,6 +709,9 @@ func (p *parser) userAction(msg string, ev Evidence) {
 
 // rename は、素材かシーンの名前の変更を反映する。
 func (p *parser) rename(old, name string, ev Evidence) {
+	if !p.spend(len(p.items) + len(p.filters)) {
+		return
+	}
 	if p.scenes[old] {
 		delete(p.scenes, old)
 		p.scenes[name] = true
@@ -713,6 +759,9 @@ func (p *parser) visibility(msg string, ev Evidence) {
 
 // itemsNamed は、シーンに置かれた同じ名前の素材の位置を返す。
 func (p *parser) itemsNamed(scene, name string) (at []int) {
+	if !p.spend(len(p.items)) {
+		return nil
+	}
 	for i, it := range p.items {
 		if it.container == scene && it.Name == name {
 			at = append(at, i)
@@ -742,12 +791,15 @@ func (p *parser) numbered(scene, name string, n int, enabled bool) *sceneItem {
 
 // listed は、シーンの一覧にある素材かシーンかを返す。全体の音声機器は一覧に出ないので、比べない。
 func (p *parser) listed(name string) bool {
+	if !p.spend(len(p.items)) {
+		return false
+	}
 	return p.scenes[name] || slices.ContainsFunc(p.items, func(it sceneItem) bool { return it.Name == name })
 }
 
 // dropOrphans は、置き場所がなくなった素材とフィルターを除く。
 func (p *parser) dropOrphans() {
-	for {
+	for p.spend(5 * (len(p.items) + len(p.filters) + len(p.scenes))) { // 表を作り直すので、調べるだけより重い
 		exists := map[string]bool{}
 		for s := range p.scenes {
 			exists[s] = true
@@ -782,6 +834,14 @@ func cutLast(s, sep string) (before, after string, ok bool) {
 // snapshot は、今の設定を、後の変更の影響を受けない形で写す。
 func (p *parser) snapshot() *Config {
 	c := p.cfg
+	settings := 0
+	for _, e := range p.encoders {
+		settings += 1 + len(e.Settings)
+	}
+	p.tooComplex = p.tooComplex || settings > maxEntries
+	if !p.spend(len(p.items) + len(p.filters) + len(p.plugins) + settings) {
+		return &c
+	}
 	if p.kernel.Known && c.OS.Known && !strings.HasPrefix(c.OS.V, "macOS") && !strings.HasPrefix(c.OS.V, "Windows") {
 		c.OS = known(c.OS.V+" ("+p.kernel.V+")", slices.Concat(c.OS.Evidence, p.kernel.Evidence)...)
 	}
@@ -910,6 +970,7 @@ func (p *parser) result(samples []sample, roles ...role) Measure {
 		}
 	}
 	if worst == nil {
+		unknown.Evidence = unknown.Evidence[:min(len(unknown.Evidence), maxShown)]
 		return unknown
 	}
 	return Measure{State: Measured, Rate: worst.rate, Where: worst.where, Partial: partial, Evidence: []Evidence{worst.ev}}

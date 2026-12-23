@@ -25,7 +25,7 @@
 <fieldset class="good"><legend>良いログ(調子の良い日)</legend>
 {{- if .Logs}}
 <label for="good">一覧から選ぶ(新しい順)</label>
-<select id="good" name="good"><option value="">選んでください</option>{{range .Logs}}<option value="{{.Name}}">{{.Label}}</option>{{end}}</select>
+<select id="good" name="good"><option value="">選んでください</option>{{range .Logs}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select>
 {{- end}}
 <label for="good_file">{{if .Logs}}または、{{end}}ファイルを選ぶ</label>
 <input type="file" id="good_file" name="good_file" accept=".txt,text/plain">
@@ -33,7 +33,7 @@
 <fieldset class="bad"><legend>悪いログ(調子の悪い日)</legend>
 {{- if .Logs}}
 <label for="bad">一覧から選ぶ(新しい順)</label>
-<select id="bad" name="bad"><option value="">選んでください</option>{{range .Logs}}<option value="{{.Name}}">{{.Label}}</option>{{end}}</select>
+<select id="bad" name="bad"><option value="">選んでください</option>{{range .Logs}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select>
 {{- end}}
 <label for="bad_file">{{if .Logs}}または、{{end}}ファイルを選ぶ</label>
 <input type="file" id="bad_file" name="bad_file" accept=".txt,text/plain">

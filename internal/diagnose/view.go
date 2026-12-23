@@ -122,9 +122,16 @@ func (v view) measure(m obslog.Measure) Measure {
 
 func (v view) finding(f rules.Finding, rank int, ranked bool) Finding {
 	d := f.Difference
+	key := "" // 値の項目名。鍵や版を見分けるために使う
+	switch d.Kind {
+	case "gpu.driver":
+		key = "Driver Version"
+	case "encoder.option":
+		_, key, _ = strings.Cut(d.Subject, " ")
+	}
 	out := Finding{
 		Kind: d.Kind, Title: title(d.Kind),
-		Subject: v.r.String(d.Subject), Before: v.r.String(d.Before), After: v.r.String(d.After), Detail: v.r.String(d.Detail),
+		Subject: v.r.String(d.Subject), Before: v.r.Value(key, d.Before), After: v.r.Value(key, d.After), Detail: v.r.String(d.Detail),
 		Likelihood: string(f.Likelihood), LikelihoodLabel: likelihoodLabels[f.Likelihood], Score: f.Score,
 		Reason: f.Reason, NextSteps: append([]string{}, f.NextSteps...),
 		Good: v.evidence(d.Good), Bad: v.evidence(d.Bad),

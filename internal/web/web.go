@@ -4,9 +4,11 @@ package web
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
@@ -89,7 +91,11 @@ func (s *server) valid(token string) bool {
 	return s.Token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(s.Token)) == 1
 }
 
-type logFile struct{ Name, Label string }
+type logFile struct {
+	Name  string
+	Label string // 伏せ字を済ませた名前
+	ID    string // 画面とやり取りする目印。伏せる文字がなければ名前と同じ
+}
 
 type view struct {
 	Errors []string
@@ -169,7 +175,7 @@ func (s *server) compare(w http.ResponseWriter, r *http.Request) {
 // side は、画面で選んだ1つのログ。
 type side struct {
 	side     diagnose.Side
-	listed   string // 一覧から選んだ名前
+	listed   string // 一覧から選んだログの目印
 	uploaded bool   // ファイルを選んだか。一覧より優先する
 	input    diagnose.Input
 	err      error
@@ -199,8 +205,7 @@ func (s *server) load(x *side) string {
 		if x.listed == "" {
 			return string(x.side) + "を選んでください。"
 		}
-		x.input.Name = x.listed
-		x.input.Data, x.err = s.open(x.listed)
+		x.input.Data, x.input.Name, x.err = s.open(x.listed)
 	}
 	if x.err != nil {
 		return diagnose.Message(&diagnose.InputError{Side: x.side, Err: x.err})
@@ -209,21 +214,25 @@ func (s *server) load(x *side) string {
 }
 
 // open は、一覧に出したログだけを読む(R1.2)。
-func (s *server) open(name string) ([]byte, error) {
-	if !slices.ContainsFunc(s.logs(), func(l logFile) bool { return l.Name == name }) {
-		return nil, fs.ErrNotExist
+func (s *server) open(id string) ([]byte, string, error) {
+	logs := s.logs()
+	i := slices.IndexFunc(logs, func(l logFile) bool { return l.ID == id })
+	if i < 0 {
+		return nil, "", fs.ErrNotExist
 	}
+	name := logs[i].Name
 	root, err := os.OpenRoot(s.LogDir)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer root.Close()
 	f, err := root.Open(name)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer f.Close()
-	return obslog.Read(f)
+	data, err := obslog.Read(f)
+	return data, name, err
 }
 
 // logs は、保存先の直下にあるログを新しい順に返す。OBSのログは日時が名前になっている。
@@ -239,7 +248,11 @@ func (s *server) logs() []logFile {
 	var out []logFile
 	for _, e := range entries {
 		if e.Type().IsRegular() && strings.HasSuffix(strings.ToLower(e.Name()), ".txt") {
-			out = append(out, logFile{e.Name(), hide.String(e.Name())})
+			f := logFile{e.Name(), hide.String(e.Name()), e.Name()}
+			if f.Label != f.Name { // 元の名前をHTMLに残さない(R7.3)
+				f.ID = fmt.Sprintf("%x", sha256.Sum256([]byte(s.Token+f.Name)))
+			}
+			out = append(out, f)
 		}
 	}
 	slices.SortFunc(out, func(a, b logFile) int { return cmp.Compare(b.Name, a.Name) })

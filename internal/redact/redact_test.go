@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -26,6 +27,28 @@ func TestR7_3_Hidden(t *testing.T) {
 		{"引数の値", `https://example.com/?token=abc&x=1`, `https://example.com/?token=` + Key + `&x=1`},
 		{"streamid", `srt://example.com:9000?streamid=abc`, `srt://example.com:9000?streamid=` + Key},
 		{"設定の形", `Stream Key: hunter2 end`, `Stream Key: ` + Key + ` end`},
+		{"コロンの直後のIPv4", `スマホ:192.168.1.5`, `スマホ:` + IP},
+		{"コロンの直後とポート", `host:192.168.1.5:8080`, `host:` + IP + `:8080`},
+		{"語の直後のIPv4", `Cam192.168.1.5`, `Cam` + IP},
+		{"0で埋めたIPv4", `x 192.168.001.005`, `x ` + IP},
+		{"コロンの直後のIPv6", `addr:2001:db8::1`, `addr:` + IP},
+		{"コロンの直後のIPv6(2)", `ip:fe80::1ff:fe23:4567:890a`, `ip:` + IP},
+		{"前に語が付く鍵", `配信 api_key=abc123`, `配信 api_key=` + Key},
+		{"つながった鍵", `apikey=abc123`, `apikey=` + Key},
+		{"秘密の値", `client_secret=abc refresh_token=def widget_token=ghi`, `client_secret=` + Key + ` refresh_token=` + Key + ` widget_token=` + Key},
+		{"パスワードの別の書き方", `pwd=abc passwd=def pass=ghi sig=jkl`, `pwd=` + Key + ` passwd=` + Key + ` pass=` + Key + ` sig=` + Key},
+		{"日本語の項目名", `パスワード: himitsu 配信キー:abc`, `パスワード: ` + Key + ` 配信キー:` + Key},
+		{"Bearer", `Authorization: Bearer abc.def`, `Authorization: Bearer ` + Key},
+		{"空白を含むパスワード", `password="my long pass" x`, `password=` + Key + ` x`},
+		{"空白を含むRTMP", `rtmp://h.example/app/my key`, `rtmp://h.example/` + Key},
+		{"Facebook", `FB-123456789012345-0-AbCdEfGhIjKlMnOp`, Key},
+		{"大文字のTwitch", `LIVE_123456789_AbCdEf`, Key},
+		{"大文字のYouTube", `AB12-CD34-EF56-GH78-IJ90`, Key},
+		{"数字のない乱数", `qWxZrTbNmKpLsDfGhJvCxQwE`, Key},
+		{"日本語のメール", `名前@例え.jp`, Mail},
+		{"URLの中のメール", `to=a%40b.com`, `to=` + Mail},
+		{"全角のメール", `a＠b.com`, Mail},
+		{"localhostのメール", `a@localhost`, Mail},
 		{"長い乱数", `id=x a1b2c3d4e5f6a7b8c9d0 y`, `id=x ` + Key + ` y`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -52,6 +75,37 @@ func TestR7_3_NameElsewhere(t *testing.T) {
 	}
 }
 
+func TestR7_3_CollectNames(t *testing.T) {
+	r := New([]byte("open 'C:\\Users\\hanako' failed\nC:\\Users\\jiroh\nC:\\Users\\game\\x /home/Ubuntu/x /home/120/x https://example.com/home/news/index.html /home/O'Brien/x"))
+	for in, want := range map[string]string{
+		"hanako cam": User + " cam", "jiroh cam": User + " cam", "O'Brien": User,
+		"(game_capture)": "(game_capture)", "Ubuntu 24.04": "Ubuntu 24.04", "keyint: 120": "keyint: 120", "news": "news",
+	} {
+		if got := r.String(in); got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+	var many strings.Builder
+	for i := range 200_000 {
+		fmt.Fprintf(&many, "/home/u%d/a ", i)
+	}
+	if r := New([]byte(many.String())); !r.TooManyNames || r.String("u10") != User {
+		t.Error("名前が多すぎることを示していない")
+	}
+	if r.TooManyNames {
+		t.Error("ふつうの数で、多すぎるとした")
+	}
+}
+
+func TestR7_3_ValueWithKey(t *testing.T) {
+	r := New()
+	for _, tt := range [][3]string{{"passphrase", "hunterone", Key}, {"Driver Version", "31.0.101.200", "31.0.101.200"}, {"", "192.0.2.1", IP}, {"bitrate", "6000", "6000"}} {
+		if got := r.Value(tt[0], tt[1]); got != tt[2] {
+			t.Errorf("Value(%q, %q) = %q, want %q", tt[0], tt[1], got, tt[2])
+		}
+	}
+}
+
 func TestR7_3_KeepsUsefulText(t *testing.T) {
 	for _, s := range []string{
 		"20:00:00.123: OBS 33.0.3 (64-bit, windows)",
@@ -60,6 +114,8 @@ func TestR7_3_KeepsUsefulText(t *testing.T) {
 		"20:00:00.123:         - filter: '抑制' (noise_suppress_filter_v2)",
 		"20:00:00.123: Output 'simple_stream': Number of lagged frames due to rendering lag/stalls: 2000 (0.9%)",
 		"20:00:00.123: [obs-nvenc: 'advanced_video_recording'] settings:", "\tkeyint:       250", "\tmonkey: banana",
+		"20:00:00.123: \t  Driver Version: 31.0.101.200", "main-game-left-side", "ElgatoGameCaptureHD60Pro", "StreamDeckPlugin64Release.dll", "Key: 緑",
+		"obs-multi-rtmp.dll", "pipewire-screen-capture-source", "d::x", "20:00:00", "multipass: qres", "hotkey: F1",
 		"wasapi_process_output_capture", "60000/1001", "1920x1080", "std::string",
 	} {
 		if got := New().String(s); got != s {

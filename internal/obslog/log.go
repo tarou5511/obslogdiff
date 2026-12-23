@@ -13,7 +13,9 @@ var (
 	// ErrTooLarge は、ログが MaxSize を超えることを示す。
 	ErrTooLarge = errors.New("log is too large")
 	// ErrNotOBSLog は、OBSのログに特有の行が1つもないことを示す(R1.4)。
-	ErrNotOBSLog = errors.New("not an OBS log")
+	// ErrTooComplex は、件数か処理量が上限を超えたことを示す(R1.5)。
+	ErrTooComplex = errors.New("log is too complex")
+	ErrNotOBSLog  = errors.New("not an OBS log")
 )
 
 // Evidence は、根拠になった元の行(R6.1)。Line は1から数える。
