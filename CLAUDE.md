@@ -24,6 +24,17 @@ OBSの「調子の良い日」と「悪い日」のログを比べ、悪化に�
 - テスト名に要件の番号を入れる(例: `TestR3_3_WorsenedThreshold`)
 - 作業が終わったら `tasks.md` にチェックを付け、上の「今の状態」も更新する
 
+### 使うskill(`.claude/skills/`)
+
+| 場面 | skill |
+|---|---|
+| 要件を書く・変える | `spec-requirements` |
+| 設計と作業表を書く・変える | `spec-design` |
+| コードを書く・直す | `go-source` |
+| テストと見本ログを作る | `go-test` |
+
+番号の対応漏れの確認: `go run .claude/skills/spec-design/scripts/trace.go`
+
 ## 技術の決まり
 
 - 言語はGo。**TypeScriptは使わない**(利用者の指定)。画面は `html/template` とCSSで、JavaScriptなしで動かす
