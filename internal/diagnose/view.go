@@ -81,7 +81,11 @@ func (v view) report(c compare.Result, fs []rules.Finding) *Report {
 	case compare.NoneWorsened:
 		r.Headline = "ログ上は悪化が見つからない状態です。違いの一覧だけを示します。"
 	default:
-		r.Headline = strings.Join(unclear, "と") + "を比べられないため、悪化したかを判断できない状態です。違いの一覧だけを示します。"
+		what := strings.Join(unclear, "と")
+		if len(unclear) == len(c.Symptoms) {
+			what = "症状"
+		}
+		r.Headline = what + "を比べられないため、悪化したかを判断できない状態です。違いの一覧だけを示します。"
 	}
 	for i, f := range fs {
 		r.Findings = append(r.Findings, v.finding(f, i+1, r.Ranked))
