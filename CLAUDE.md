@@ -6,16 +6,16 @@ OBSの「調子の良い日」と「悪い日」のログを比べ、悪化に�
 
 ## 今の状態
 
-- 仕様書 0.1 は作成済み。**利用者の合意はまだ**。コードは未作成
-- 再開したら、まず次の仮の決定でよいかを確認し、合意を得てから `tasks.md` のT1を始める
-  - 表示は日本語のみ / OBS 30以降 / Windows優先 / 公開時はMIT
+- 仕様書 0.2 は合意済み(2026-12-24に利用者が判断を任せた)
+- T1(書式の調査)が完了。T2以降を進めている。進み具合は `tasks.md`
 
 ## 読む順番
 
 1. `specs/001-log-compare/requirements.md`(要件)
 2. `specs/001-log-compare/design.md`(設計)
 3. `specs/001-log-compare/tasks.md`(作業と進み具合)
-4. `docs/research.md`(調査の結果と、この案を選んだ理由)
+4. `docs/log-format.md`(OBSのログの書式)
+5. `docs/research.md`(調査の結果と、この案を選んだ理由)
 
 ## 進め方(仕様駆動)
 
@@ -32,6 +32,8 @@ OBSの「調子の良い日」と「悪い日」のログを比べ、悪化に�
 | 設計と作業表を書く・変える | `spec-design` |
 | コードを書く・直す | `go-source` |
 | テストと見本ログを作る | `go-test` |
+| 要件・設計・作業表をレビューする | `review-spec` |
+| コードとテストをレビューする | `review-code` |
 
 番号の対応漏れの確認: `go run .claude/skills/spec-design/scripts/trace.go`
 

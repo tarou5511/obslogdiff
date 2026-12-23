@@ -33,7 +33,7 @@ OBS本体(`obsproject/obs-studio` のmasterブランチ)の次のファイルで
 | `libobs/obs-audio.c` | 音声の遅れとバッファの増加 |
 | `frontend/widgets/OBSBasic_SceneCollections.cpp` | シーン、素材、フィルター |
 
-未確認: OBSの版、GPU、配信の開始と終了、エンコーダーの設定、遅れが0のときに行が出るか(T1で確認する)。
+その後、T1でOBS 30.0.0と33.0.3のソースを確認し、`docs/log-format.md` にまとめた。
 
 ## 実績としての見せ方
 
